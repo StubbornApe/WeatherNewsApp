@@ -25,7 +25,7 @@ class MainActivity : AppCompatActivity() {
         val button = findViewById<Button>(R.id.button)
 
         button.setOnClickListener {
-            textView.text = "Button Clicked!"
+            textView.text = "Button Clicked!!!"
         }
     }
 }
