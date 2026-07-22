@@ -1,29 +1,80 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!--
+  ============================================================
+  activity_main.xml — MainActivity 的根布局
+  ============================================================
+  这次改造：把之前的 TextView + Button 换成一个铺满全屏的
+  RecyclerView，用来显示新闻列表。
+-->
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     tools:context=".MainActivity">
+    <!--
+      xmlns:android / xmlns:app / xmlns:tools
+        → 声明三大命名空间（见 5.3.1 说明）
 
-    <TextView
-        android:id="@+id/textView"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Hello, WeatherNewsApp!"
+      android:id="@+id/main"
+        → 给根布局一个 id 叫 "main"，供 MainActivity.kt 中
+          ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) 使用
+          用于处理系统栏（状态栏/导航栏）insets
+
+      android:layout_width="match_parent"、height="match_parent"
+        → 宽高都填满父容器
+        → 这里的 parent = Activity 的 ContentFrameLayout（约等于屏幕大小）
+        → 开启 enableEdgeToEdge() 后会延伸到状态栏/导航栏区域
+
+      tools:context=".MainActivity"
+        → 告诉 IDE：这个布局属于 MainActivity（用于预览、跳转、代码提示）
+        → 只在 IDE 生效，运行时无用
+    -->
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/recyclerViewNews"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:clipToPadding="false"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        app:layout_constraintTop_toTopOf="parent"
+        tools:itemCount="5"
+        tools:listitem="@layout/item_news" />
+    <!--
+      androidx.recyclerview.widget.RecyclerView
+        → 用完整包路径，因为 RecyclerView 不属于 android.widget，
+          而是在 AndroidX 库里
 
-    <Button
-        android:id="@+id/button"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Click Me"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/textView" />
+      android:id="@+id/recyclerViewNews"
+        → 声明 id，MainActivity.kt 中通过 R.id.recyclerViewNews 获取
+
+      android:layout_width="0dp"、layout_height="0dp"
+        → ConstraintLayout 中的特殊值 = match_constraint
+        → 撑满四个方向约束的空间
+        → 配合下方 4 条 constraint...toXXXOf="parent"，
+          最终效果：铺满整个 ConstraintLayout（也就是屏幕）
+
+      android:clipToPadding="false"
+        → 控制"是否裁剪 padding 区域"
+        → false = 内容滚动时可以画到 padding 区域内（视觉上更连贯）
+        → 常用于列表：让最后一项可以滚到底部但仍留有内边距
+
+      app:layout_constraintTop_toTopOf="parent"      → 顶部对齐父容器顶部
+      app:layout_constraintBottom_toBottomOf="parent" → 底部对齐父容器底部
+      app:layout_constraintStart_toStartOf="parent"  → 左边对齐父容器左边
+      app:layout_constraintEnd_toEndOf="parent"      → 右边对齐父容器右边
+        → 四个方向都约束到父容器 = 铺满整个 ConstraintLayout
+
+      tools:itemCount="5"
+        → 预览时假装有 5 条数据（帮助 IDE 展示效果）
+      tools:listitem="@layout/item_news"
+        → 预览时使用 item_news.xml 作为每条 item 的样子
+        → 打开 activity_main.xml 就能看到 5 个新闻卡片的预览效果
+        → 运行时无效，真正的 item 布局由 Adapter 决定
+    -->
 
 </androidx.constraintlayout.widget.ConstraintLayout>
