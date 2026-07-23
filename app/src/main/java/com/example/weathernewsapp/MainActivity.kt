@@ -95,11 +95,11 @@ class MainActivity : AppCompatActivity() {
         // sortedWith(comparator) 与 sortedBy { key } 的区别:
         //   - sortedBy 只能按一个 key 单级排序
         //   - sortedWith 接收 Comparator,支持任意复合规则
-                val displayList = FakeNewsData.newsList
-                    .sortedWith(
-                        compareByDescending<News> { it.isTop }        // 一级:置顶(true) 排前
-                            .thenByDescending { it.readCount }        // 二级:阅读量降序
-                    )
+        val displayList = FakeNewsData.newsList
+            .sortedWith(
+                compareByDescending<News> { it.isTop }        // 一级:置顶(true) 排前
+                    .thenByDescending { it.readCount }        // 二级:阅读量降序
+            )
 
         // ============================================================
         // 步骤 ②:日志验证排序结果
@@ -107,20 +107,20 @@ class MainActivity : AppCompatActivity() {
         // Log.d(tag, msg) 是 Android 系统日志,可在 Android Studio 底部
         //   Logcat 面板过滤 "Day03" 查看
         // take(3) 取前 3 条,map { it.title } 取标题拼成 List<String>
-                android.util.Log.d("Day03", "Top3 = ${displayList.take(3).map { it.title }}")
+        android.util.Log.d("Day03", "Top3 = ${displayList.take(3).map { it.title }}")
 
         // ============================================================
         // 步骤 ③:绑定到 RecyclerView
         // ============================================================
         // findViewById<T>(id) 是 Kotlin 泛型版本,不用像 Java 那样强转
-                val recyclerView = findViewById<RecyclerView>(R.id.recyclerViewNews)
+        val recyclerView = findViewById<RecyclerView>(R.id.recyclerViewNews)
         // 必须给 RecyclerView 设置 LayoutManager,否则界面空白
         //   LinearLayoutManager  = 线性列表(默认竖向,横向要传 HORIZONTAL)
         //   GridLayoutManager    = 网格
         //   StaggeredGridLayoutManager = 瀑布流
-                recyclerView.layoutManager = LinearLayoutManager(this)
+        recyclerView.layoutManager = LinearLayoutManager(this)
         // 把 Adapter 挂上去,RecyclerView 就会开始渲染
-                recyclerView.adapter = NewsAdapter(displayList)
+        recyclerView.adapter = NewsAdapter(displayList)
         // ⚠️ 注意:如果之前加了 DividerItemDecoration,这里可以去掉,
         //    让 CardView 自带的 margin 撑出间距即可
 
