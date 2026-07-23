@@ -17,6 +17,7 @@ import androidx.recyclerview.widget.LinearLayoutManager        // 线性布局�
 import androidx.recyclerview.widget.RecyclerView               // 高性能可复用列表控件
 import com.example.weathernewsapp.adapter.NewsAdapter          // 我们自己写的 Adapter
 import com.example.weathernewsapp.data.FakeNewsData            // 我们自己写的假数据
+import com.example.weathernewsapp.model.News
 
 /**
  * MainActivity —— App 的入口 Activity（启动页面）
@@ -77,29 +78,51 @@ class MainActivity : AppCompatActivity() {
 
         // ==================== 绑定 RecyclerView ====================
 
-        // 1) 找到 XML 中声明的 RecyclerView（id=recyclerViewNews）
-        //    findViewById<T>(id) 是 Kotlin 泛型写法，比 Java 的 (RecyclerView) findViewById() 更简洁
-        val recyclerView = findViewById<RecyclerView>(R.id.recyclerViewNews)
+        // ============================================================
+        // 步骤 ①:处理数据 —— 用"复合 Comparator"实现两级排序
+        // ============================================================
+        // 需求:
+        //   优先级 1 -> 置顶新闻(isTop=true)排在最前
+        //   优先级 2 -> 同为置顶或同为普通时,按阅读量从高到低排
+        //
+        // Kotlin 组合排序 API:
+        //   compareByDescending<T> { key }   → 生成 Comparator<T>,按 key 降序
+        //   .thenBy / .thenByDescending      → 前一级相等时的次级排序
+        //
+        // ⚠️ 布尔比较规则:true > false(Boolean 实现了 Comparable)
+        //    所以 compareByDescending { it.isTop } 会把 true 放前面 ✅
+        //
+        // sortedWith(comparator) 与 sortedBy { key } 的区别:
+        //   - sortedBy 只能按一个 key 单级排序
+        //   - sortedWith 接收 Comparator,支持任意复合规则
+                val displayList = FakeNewsData.newsList
+                    .sortedWith(
+                        compareByDescending<News> { it.isTop }        // 一级:置顶(true) 排前
+                            .thenByDescending { it.readCount }        // 二级:阅读量降序
+                    )
 
-        // 2) 设置 LayoutManager —— 决定 item 怎么排列
-        //    LinearLayoutManager(this) 默认垂直方向（VERTICAL）
-        //    → 参数 this = 当前 Context（Activity 本身就是 Context）
-        //    → 如果不设置 LayoutManager，RecyclerView 什么都不显示！(最常见的坑)
-        recyclerView.layoutManager = LinearLayoutManager(this)
+        // ============================================================
+        // 步骤 ②:日志验证排序结果
+        // ============================================================
+        // Log.d(tag, msg) 是 Android 系统日志,可在 Android Studio 底部
+        //   Logcat 面板过滤 "Day03" 查看
+        // take(3) 取前 3 条,map { it.title } 取标题拼成 List<String>
+                android.util.Log.d("Day03", "Top3 = ${displayList.take(3).map { it.title }}")
 
-        // 3) 设置 Adapter —— 把数据"喂"给列表
-        //    NewsAdapter 是我们自己写的适配器（在 adapter/NewsAdapter.kt）
-        //    FakeNewsData.newsList 是准备好的 8 条假新闻（在 data/FakeNewsData.kt）
-        recyclerView.adapter = NewsAdapter(FakeNewsData.newsList)
-
-        // 4) 添加分隔线装饰 —— 让每条新闻之间有一条细线
-        //    DividerItemDecoration(context, orientation)
-        //      - context：用于加载默认分隔线 drawable（?android:listDivider）
-        //      - orientation：VERTICAL 表示"垂直列表用的水平分隔线"（分隔上下两个 item）
-        //    这是 RecyclerView 的通用装饰机制，可以叠加多个
-        recyclerView.addItemDecoration(
-            DividerItemDecoration(this, DividerItemDecoration.VERTICAL)
-        )
+        // ============================================================
+        // 步骤 ③:绑定到 RecyclerView
+        // ============================================================
+        // findViewById<T>(id) 是 Kotlin 泛型版本,不用像 Java 那样强转
+                val recyclerView = findViewById<RecyclerView>(R.id.recyclerViewNews)
+        // 必须给 RecyclerView 设置 LayoutManager,否则界面空白
+        //   LinearLayoutManager  = 线性列表(默认竖向,横向要传 HORIZONTAL)
+        //   GridLayoutManager    = 网格
+        //   StaggeredGridLayoutManager = 瀑布流
+                recyclerView.layoutManager = LinearLayoutManager(this)
+        // 把 Adapter 挂上去,RecyclerView 就会开始渲染
+                recyclerView.adapter = NewsAdapter(displayList)
+        // ⚠️ 注意:如果之前加了 DividerItemDecoration,这里可以去掉,
+        //    让 CardView 自带的 margin 撑出间距即可
 
         // onCreate 到此结束
         // 后续 Activity 会自动进入 onStart → onResume 生命周期
