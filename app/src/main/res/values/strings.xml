@@ -1,6 +1,14 @@
+<!--
+  strings.xml 里放"用户可见的所有文字",不要在布局里硬编码。
+  好处:
+    ① 便于国际化(未来加 values-en/strings.xml 就能自动切英文)
+    ② 便于统一修改文案,不用满项目搜
+    ③ Lint 会警告"硬编码字符串",养成好习惯
+-->
 <resources>
     <string name="app_name">WeatherNewsApp</string>
     <string name="hello_weather_news_app">Hello, WeatherNewsApp!</string>
     <string name="click_me">Click Me</string>
     <string name="button_clicked">Button Clicked!!!</string>
+    <string name="badge_top">置顶</string>
 </resources>

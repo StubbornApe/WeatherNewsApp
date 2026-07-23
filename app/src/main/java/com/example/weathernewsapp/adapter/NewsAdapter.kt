@@ -1,125 +1,149 @@
-// ============================================================
-// 包声明：位于 adapter 子包下
-// 建议按功能分包：model / data / adapter / ui / repository / viewmodel …
-// ============================================================
 package com.example.weathernewsapp.adapter
 
-// ============================================================
-// import 区：本文件使用到的类
-// ============================================================
-import android.view.LayoutInflater                          // 把 XML 布局"实例化"为 View 树的工具
-import android.view.View                                    // Android 所有 UI 组件的基类
-import android.view.ViewGroup                               // View 的容器（父布局），如 RecyclerView
-import android.widget.TextView                              // 文本控件
-import androidx.recyclerview.widget.RecyclerView            // 列表控件本体（含 Adapter/ViewHolder 定义）
-import com.example.weathernewsapp.R                         // 编译期自动生成的资源索引（R.layout.xxx / R.id.xxx）
-import com.example.weathernewsapp.model.News                // 我们自己写的数据类
+// ============= 依赖导入 =============
+import android.graphics.drawable.GradientDrawable        // XML <shape> 编译后的运行时类型
+import android.view.LayoutInflater                        // XML → View 的转换器
+import android.view.View                                  // View.VISIBLE / View.GONE 常量
+import android.view.ViewGroup                             // Adapter 的 parent 类型
+import android.widget.TextView                            // ViewHolder 里持有的控件
+import androidx.core.content.ContextCompat                // 兼容各版本的 getColor
+import androidx.recyclerview.widget.RecyclerView          // Adapter 基类
+import com.example.weathernewsapp.R                       // 资源引用(R.layout / R.id / R.color)
+import com.example.weathernewsapp.model.News              // 数据模型
 
 /**
- * NewsAdapter —— 新闻列表适配器
+ * NewsAdapter —— 新闻列表适配器（第 3 天升级版）
  *
- * 职责：作为"数据 ↔ item 视图"之间的桥梁，告诉 RecyclerView：
- *   1) 一共多少条数据（getItemCount）
- *   2) 每条数据长什么样（onCreateViewHolder + item_news.xml）
- *   3) 如何把第 position 条数据填充到视图上（onBindViewHolder）
+ * 职责:告诉 RecyclerView 每一条 News 数据应该怎么渲染成 View。
  *
- * 泛型 <NewsAdapter.NewsViewHolder>：
- *   告诉 RecyclerView：本 Adapter 使用的 ViewHolder 类型是 NewsViewHolder
+ * 三大回调:
+ *   ① onCreateViewHolder  只在需要新 View 时调一次(RecyclerView 会尽量复用旧的)
+ *   ② onBindViewHolder    每次滚动进入屏幕都要调,把数据"绑"到 View 上
+ *   ③ getItemCount        告诉 RecyclerView 一共多少条数据
  *
- * 构造参数：
- *   @param newsList 需要展示的新闻列表；`private val` 表示"仅本类可访问的只读成员"
- *     - private：只有 NewsAdapter 内部可见（外部拿不到，但可以通过 Adapter 提供的方法间接操作）
- *     - val：不可变引用（列表本身不能替换成别的 List，但元素本身可修改；如需替换请写 var + notifyDataSetChanged）
+ * 升级点：
+ *   1) 支持置顶徽标显示/隐藏
+ *   2) 显示分类首字 + 分类色作为封面占位
+ *   3) 阅读量格式化（>1000 显示"1.2 万"）
  */
 class NewsAdapter(
+    // 主构造参数:接收外部传入的数据列表;private val = 生成私有只读属性
     private val newsList: List<News>
 ) : RecyclerView.Adapter<NewsAdapter.NewsViewHolder>() {
+    // ↑ 继承 RecyclerView.Adapter,泛型参数指定自己的 ViewHolder 类型
 
-    // ============================================================
-    // 1) ViewHolder：缓存 item 中的子 View 引用
-    //    —— 每个 item 布局对应一个 ViewHolder 实例
-    //    —— findViewById 只在 ViewHolder 创建时调用一次，之后复用
-    //    —— 这就是 RecyclerView 比 ListView 性能好的核心：无需每次 getView 都 findViewById
-    // ============================================================
+    /**
+     * ViewHolder —— 缓存一个 item 的所有子 View 引用
+     * ================================================
+     * 为什么需要 ViewHolder?
+     *   findViewById 是耗时操作,每次滚动都调会卡顿。
+     *   ViewHolder 模式:创建时 findViewById 一次,后续复用直接读字段。
+     */
     class NewsViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
-        // itemView 就是 inflate 出来的 item_news.xml 根布局 (ConstraintLayout)
-        // 通过 findViewById 拿到 3 个子 TextView 的引用并缓存下来
-        val tvTitle:   TextView = itemView.findViewById(R.id.tvTitle)   // 新闻标题
-        val tvSummary: TextView = itemView.findViewById(R.id.tvSummary) // 摘要
-        val tvMeta:    TextView = itemView.findViewById(R.id.tvMeta)    // 作者·时间
-        // 注意：这里没有 ivCover，因为暂时用不到图片；后面接入 Glide 时再加
+        // 每个 val 对应 item_news.xml 里的一个 TextView
+        val tvCover: TextView    = itemView.findViewById(R.id.tvCoverPlaceholder)  // 分类占位色块
+        val tvBadgeTop: TextView = itemView.findViewById(R.id.tvBadgeTop)          // 置顶徽标
+        val tvTitle: TextView    = itemView.findViewById(R.id.tvTitle)             // 标题
+        val tvSummary: TextView  = itemView.findViewById(R.id.tvSummary)           // 摘要
+        val tvMeta: TextView     = itemView.findViewById(R.id.tvMeta)              // 元信息:作者·时间·阅读量
     }
 
-    // ============================================================
-    // 2) onCreateViewHolder —— 创建新的 ViewHolder
-    //
-    //    RecyclerView 何时调用？
-    //      - 首次显示、以及缓存池中没有可用 ViewHolder 时
-    //      - 通常只在滚动初期调用几次，之后就复用现有 ViewHolder
-    //
-    //    参数：
-    //      parent   —— 即 RecyclerView 本身，作为父容器传入用于 inflate 时测量
-    //      viewType —— 多种 item 类型时用来区分（本例只有一种，忽略即可）
-    // ============================================================
+    /**
+     * 创建 ViewHolder(通常一次滚动只调几次,复用后就不再调)
+     * @param parent   即将放置该 item 的父容器(RecyclerView 本身)
+     * @param viewType 条目类型,本例只有一种类型,忽略
+     */
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): NewsViewHolder {
-        // 把 item_news.xml 实例化为 View 对象
-        //   LayoutInflater.from(parent.context) 拿到 inflater
-        //     - parent.context 通常就是 Activity 的 Context
-        //   inflate(R.layout.item_news, parent, false)
-        //     - 第1参数：layout 资源 ID
-        //     - 第2参数：parent，作用是"用父容器的 LayoutParams 来测量子 View 尺寸"
-        //     - 第3参数：attachToRoot=false，一定要写 false！
-        //       因为 RecyclerView 会自己负责把 item 加到列表中，此处不要提前加
+        // ① 用 LayoutInflater 把 XML 转成 View 对象
+        //    参数 3 = false 意味着"先不 attach 到 parent",RecyclerView 会自己处理挂载
         val view = LayoutInflater.from(parent.context)
             .inflate(R.layout.item_news, parent, false)
-
-        // 用 inflate 出的 view 创建一个 NewsViewHolder 并返回
+        // ② 用这个 View 造一个 ViewHolder 返回
         return NewsViewHolder(view)
     }
 
-    // ============================================================
-    // 3) onBindViewHolder —— 把第 position 条数据绑定到给定 ViewHolder
-    //
-    //    RecyclerView 何时调用？
-    //      - item 首次进入屏幕
-    //      - 滚动时复用 ViewHolder 显示新数据
-    //
-    //    注意事项：
-    //      - 这里应尽量"轻"：只做取数据 → 赋值 UI，不做耗时操作（如网络、复杂计算）
-    //      - 每次都会覆盖上一次的数据，所以别用 += 之类的累加写法
-    //
-    //    参数：
-    //      holder   —— 复用的 ViewHolder（可能是新创建的，也可能是从缓存池取出的）
-    //      position —— 当前 item 在列表中的位置（0-based）
-    // ============================================================
+    /**
+     * 每次 item 滚入屏幕(或数据变化后回填)都会调用
+     * @param holder   要绑定的 ViewHolder(可能是复用的)
+     * @param position 当前是列表第几条(从 0 开始)
+     */
     override fun onBindViewHolder(holder: NewsViewHolder, position: Int) {
-        // 从数据列表中取出对应位置的 News 对象
-        val news = newsList[position]
+        val news = newsList[position]                    // 取当前位置的数据
+        val context = holder.itemView.context            // 用 itemView 的 context 拿颜色资源
 
-        // 把数据字段分别赋值到 3 个 TextView
-        //   holder.tvTitle.text = ... 是 Kotlin 属性赋值语法，
-        //   等价于 Java 的 holder.tvTitle.setText(...)
+        // ============ 1) 标题、摘要 —— 最基础的绑定 ============
         holder.tvTitle.text   = news.title
         holder.tvSummary.text = news.summary
 
-        // 字符串模板："${...}" 会把变量拼进字符串
-        //   例如 author="新华社"，time="2 小时前" → "新华社 · 2 小时前"
-        holder.tvMeta.text    = "${news.author} · ${news.time}"
+        // ============ 2) 元信息:作者 · 时间 · 阅读量 ============
+        //    Kotlin 字符串模板 "${...}" 拼接;调用 formatReadCount 把数字美化
+        holder.tvMeta.text = "${news.author} · ${news.time} · ${formatReadCount(news.readCount)}阅读"
 
-        // 【进阶提示】如果要给整条 item 添加点击事件，可以这样写：
-        //   holder.itemView.setOnClickListener {
-        //       // 使用 news.id / news.title 等做后续动作，如跳转详情页
-        //   }
+        // ============ 3) 置顶徽标显示/隐藏 ============
+        //    if 是"表达式",可以直接赋值给 visibility;比 Java 的三元少一层大括号
+        holder.tvBadgeTop.visibility = if (news.isTop) View.VISIBLE else View.GONE
+
+        // ============ 4) 分类首字 + 分类色 ============
+        //    Kotlin 里 String 也支持集合操作:take(1) 取第一个字符
+        holder.tvCover.text = news.category.take(1)
+        //    分类 → 颜色资源 id(下面 categoryColorRes 私有函数)
+        val colorRes = categoryColorRes(news.category)
+        //    获取颜色 int 值;ContextCompat.getColor 兼容 API < 23
+        val color = ContextCompat.getColor(context, colorRes)
+        //
+        //   ⚠️ 关键坑:动态改 drawable 颜色的正确姿势
+        //   拆解:
+        //     holder.tvCover.background          → 拿到 View 的背景 Drawable(泛型 Drawable)
+        //     as? GradientDrawable               → 安全转型,失败返回 null(避免崩溃)
+        //     ?.mutate()                          → 非空时复制 ConstantState 一份,
+        //                                          否则改一个所有复用 view 全变色
+        //     ?.let { (it as GradientDrawable).setColor(color) }
+        //                                        → 拿到复制后的 drawable 再调 setColor
+        //   最终效果:每个 item 的色块独立,不会互相污染
+        //
+        (holder.tvCover.background as? GradientDrawable)
+            ?.mutate()
+            ?.let { (it as GradientDrawable).setColor(color) }
+
+        // ============ 5) 点击事件(预留) ============
+        //    Kotlin 的"Lambda 作为最后一个参数可以移到括号外"语法糖:
+        //      setOnClickListener { ... }  ≡  setOnClickListener({ ... })
+        holder.itemView.setOnClickListener {
+            // TODO: 下一天(Day 04)接入 Intent 跳转详情页
+        }
     }
 
-    // ============================================================
-    // 4) getItemCount —— 告诉 RecyclerView 一共有多少条数据
-    //    这个值决定滚动条比例、position 范围、footer 位置等
-    // ============================================================
+    /**
+     * 单表达式函数(=)的简写形式,等价于:
+     *   override fun getItemCount(): Int { return newsList.size }
+     */
     override fun getItemCount(): Int = newsList.size
-    // 上面用了 Kotlin 的"单表达式函数"写法（= 号 + 表达式，无 return）
-    // 等价于：
-    //   override fun getItemCount(): Int {
-    //       return newsList.size
-    //   }
+
+    // ============= 私有工具函数区 =============
+
+    /**
+     * 分类 → 颜色资源 id 的映射
+     * 用 when 表达式(Kotlin 更强大的 switch):
+     *   - 可作为表达式返回值
+     *   - 每个分支不用 break
+     *   - else 相当于 default
+     */
+    private fun categoryColorRes(category: String): Int = when (category) {
+        "科技" -> R.color.cat_tech
+        "汽车" -> R.color.cat_car
+        "AI"  -> R.color.cat_ai
+        else  -> R.color.cat_default
+    }
+
+    /**
+     * 阅读量美化:12500 → "1.2 万",8600 → "8.6k",520 → "520"
+     * when {} 无参数形式:每个分支写完整布尔条件,从上到下第一个 true 生效。
+     * String.format("%.1f", ...) 保留 1 位小数。
+     * ⚠️ 生产代码建议指定 Locale.US,避免部分地区把小数点变成逗号。
+     */
+    private fun formatReadCount(count: Int): String = when {
+        count >= 10000 -> String.format("%.1f 万 ", count / 10000.0)
+        count >= 1000  -> String.format("%.1fk ", count / 1000.0)
+        else -> "$count "
+    }
 }
