@@ -11,4 +11,7 @@
     <string name="click_me">Click Me</string>
     <string name="button_clicked">Button Clicked!!!</string>
     <string name="badge_top">置顶</string>
+    <string name="title_news_detail">新闻详情</string>
+    <string name="detail_read_count">阅读量:%1$s</string>
+    <string name="detail_error_missing">未接收到新闻数据</string>
 </resources>

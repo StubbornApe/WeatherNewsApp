@@ -12,13 +12,12 @@ import androidx.activity.enableEdgeToEdge                      // 开启"边到�
 import androidx.appcompat.app.AppCompatActivity                // Activity 父类（兼容旧版本 API）
 import androidx.core.view.ViewCompat                           // 兼容库，处理各版本 View 差异
 import androidx.core.view.WindowInsetsCompat                   // 系统栏边距（状态栏/导航栏）
-import androidx.recyclerview.widget.DividerItemDecoration      // 列表分隔线
 import androidx.recyclerview.widget.LinearLayoutManager        // 线性布局管理器（垂直/水平列表）
 import androidx.recyclerview.widget.RecyclerView               // 高性能可复用列表控件
 import com.example.weathernewsapp.adapter.NewsAdapter          // 我们自己写的 Adapter
 import com.example.weathernewsapp.data.FakeNewsData            // 我们自己写的假数据
 import com.example.weathernewsapp.model.News
-
+import android.util.Log
 /**
  * MainActivity —— App 的入口 Activity（启动页面）
  *
@@ -29,6 +28,7 @@ import com.example.weathernewsapp.model.News
  */
 class MainActivity : AppCompatActivity() {
 
+    private val TAG = "LC"
     /**
      * onCreate —— Activity 的第一个生命周期回调
      *
@@ -43,7 +43,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // 必须先调用父类，否则会崩溃
         super.onCreate(savedInstanceState)
-
+        Log.d(TAG, "MainActivity -> onCreate")
         // 开启"边到边显示"（Android 15+ 推荐做法）
         //   - 内容可以延伸到状态栏、导航栏区域
         //   - 视觉上更沉浸
@@ -120,11 +120,19 @@ class MainActivity : AppCompatActivity() {
         //   StaggeredGridLayoutManager = 瀑布流
         recyclerView.layoutManager = LinearLayoutManager(this)
         // 把 Adapter 挂上去,RecyclerView 就会开始渲染
-        recyclerView.adapter = NewsAdapter(displayList)
-        // ⚠️ 注意:如果之前加了 DividerItemDecoration,这里可以去掉,
-        //    让 CardView 自带的 margin 撑出间距即可
+        recyclerView.adapter = NewsAdapter(displayList) { news ->
+            // ⭐ 用 companion object 里的启动器,一行搞定
+            startActivity(NewsDetailActivity.newIntent(this, news))
+        }
 
         // onCreate 到此结束
         // 后续 Activity 会自动进入 onStart → onResume 生命周期
     }
+
+    override fun onStart()   { super.onStart();   Log.d(TAG, "MainActivity -> onStart") }
+    override fun onResume()  { super.onResume();  Log.d(TAG, "MainActivity -> onResume") }
+    override fun onPause()   { super.onPause();   Log.d(TAG, "MainActivity -> onPause") }
+    override fun onStop()    { super.onStop();    Log.d(TAG, "MainActivity -> onStop") }
+    override fun onRestart() { super.onRestart(); Log.d(TAG, "MainActivity -> onRestart") }
+    override fun onDestroy() { super.onDestroy(); Log.d(TAG, "MainActivity -> onDestroy") }
 }

@@ -28,7 +28,9 @@ import com.example.weathernewsapp.model.News              // 数据模型
  */
 class NewsAdapter(
     // 主构造参数:接收外部传入的数据列表;private val = 生成私有只读属性
-    private val newsList: List<News>
+    private val newsList: List<News>,
+    // ⭐ 新增:点击回调,由外部注入。Kotlin 高阶函数类型 (News) -> Unit
+    private val onItemClick: (News) -> Unit
 ) : RecyclerView.Adapter<NewsAdapter.NewsViewHolder>() {
     // ↑ 继承 RecyclerView.Adapter,泛型参数指定自己的 ViewHolder 类型
 
@@ -109,7 +111,7 @@ class NewsAdapter(
         //    Kotlin 的"Lambda 作为最后一个参数可以移到括号外"语法糖:
         //      setOnClickListener { ... }  ≡  setOnClickListener({ ... })
         holder.itemView.setOnClickListener {
-            // TODO: 下一天(Day 04)接入 Intent 跳转详情页
+            onItemClick(news)
         }
     }
 

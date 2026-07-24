@@ -1,5 +1,8 @@
 package com.example.weathernewsapp.model
 
+import android.os.Parcelable
+import kotlinx.parcelize.Parcelize
+
 /**
  * News —— 新闻数据模型
  *
@@ -13,6 +16,17 @@ package com.example.weathernewsapp.model
  * @property isTop      是否置顶（true = 顶部显示）
  * @property readCount  阅读量 —— 用于热度排序
  */
+/**
+ * @Parcelize 由 kotlin-parcelize 插件在编译时自动生成:
+ *   1) writeToParcel(dest, flags)
+ *   2) CREATOR(Parcelable.Creator<News>) 的静态字段
+ * 相当于原来要写 30+ 行样板,现在一行注解搞定。
+ *
+ * 前提:主构造参数里所有字段都是 Parcelable 支持的类型:
+ *   - 基本类型 / String / 已实现 Parcelable 的类 / List/Map(元素也需可 parcel)
+ *   - null 也 OK,自动处理
+ */
+@Parcelize
 data class News(
     val id: Int,
     val title: String,
@@ -23,4 +37,4 @@ data class News(
     val category: String = "综合",
     val isTop: Boolean = false,
     val readCount: Int = 0
-)
+): Parcelable
