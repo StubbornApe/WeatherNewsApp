@@ -14,6 +14,7 @@ import com.example.weathernewsapp.data.model.Weather
 import com.example.weathernewsapp.data.repository.WeatherRepository
 import com.google.android.material.button.MaterialButton
 import kotlinx.coroutines.launch                                        // 启动协程
+import kotlinx.coroutines.Job
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -44,6 +45,8 @@ class WeatherFragment : LifecycleLoggingFragment(R.layout.fragment_weather) {
 
     // Repository 实例:Day 14 之前手动 new,Day 14 之后由 Hilt 注入
     private val repository = WeatherRepository()
+
+    private var loadJob: Job? = null
 
     // View 引用集合(可空,onDestroyView 时置空避免内存泄漏)
     private var progressBar: ProgressBar? = null
@@ -86,9 +89,10 @@ class WeatherFragment : LifecycleLoggingFragment(R.layout.fragment_weather) {
      * View 销毁时协程自动取消。
      */
     private fun loadWeather() {
+        loadJob?.cancel()
         showLoading()
 
-        viewLifecycleOwner.lifecycleScope.launch {
+        loadJob = viewLifecycleOwner.lifecycleScope.launch {
             try {
                 // suspend 调用,协程在此挂起等待网络返回,期间主线程不阻塞
                 val weather = repository.getCurrentWeather(
@@ -135,6 +139,8 @@ class WeatherFragment : LifecycleLoggingFragment(R.layout.fragment_weather) {
     }
 
     override fun onDestroyView() {
+        loadJob = null
+
         // View 销毁时置空所有 View 引用,避免 Fragment 实例被回退栈保留时的内存泄漏
         progressBar = null
         contentGroup = null
