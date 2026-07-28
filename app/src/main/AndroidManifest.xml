@@ -2,6 +2,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!--
+      ═══════════════════════════════════════════════════════════════
+      网络权限
+      ═══════════════════════════════════════════════════════════════
+      · android.permission.INTERNET      发起网络请求(必须)
+      · android.permission.ACCESS_NETWORK_STATE  查询联网状态(用于判断"是否有网"提示)
+      两者都属"普通权限",安装时授予,无需运行时申请。
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"

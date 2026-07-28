@@ -47,12 +47,11 @@
         android:label="@string/tab_news"
         tools:layout="@layout/fragment_news" />
 
-    <!-- 天气页(Day06 会重写) -->
     <fragment
         android:id="@+id/weatherFragment"
         android:name="com.example.weathernewsapp.ui.weather.WeatherFragment"
         android:label="@string/tab_weather"
-        tools:layout="@layout/fragment_placeholder" />
+        tools:layout="@layout/fragment_weather" />
 
     <!-- 我的页(Day09 会重写) -->
     <fragment
