@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat              // 跨版本的资源获
 import androidx.core.content.IntentCompat               // 跨版本的 Parcelable 取值(关键)
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.example.weathernewsapp.common.LifecycleLoggingActivity
 
 // com.google.*     —— 第三方(Material Components)
 import com.google.android.material.appbar.MaterialToolbar
@@ -39,7 +40,7 @@ import com.example.weathernewsapp.model.News
  * 输入:上游(Adapter)通过 Intent 传入一个 Parcelable 的 News 对象
  * 输出:全屏展示这条新闻的标题 / 元信息 / 正文
  */
-class NewsDetailActivity : AppCompatActivity() {
+class NewsDetailActivity : LifecycleLoggingActivity() {
 
     // ═════════════════════════════════════════════════════════════════
     // ① 静态区:Extra key 常量 & 启动器工厂方法

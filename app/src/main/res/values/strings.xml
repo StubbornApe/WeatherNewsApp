@@ -14,4 +14,10 @@
     <string name="title_news_detail">新闻详情</string>
     <string name="detail_read_count">阅读量:%1$s</string>
     <string name="detail_error_missing">未接收到新闻数据</string>
+
+    <string name="tab_news">新闻</string>
+    <string name="tab_weather">天气</string>
+    <string name="tab_mine">我的</string>
+    <string name="placeholder_weather">天气页 - 开发中</string>
+    <string name="placeholder_mine">我的 - 开发中</string>
 </resources>

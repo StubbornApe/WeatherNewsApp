@@ -1,138 +1,138 @@
-// ============================================================
-// 包声明：告诉编译器这个类属于 com.example.weathernewsapp 包
-// 包名要与项目结构、AndroidManifest 中的 package 一致
-// ============================================================
 package com.example.weathernewsapp
 
-// ============================================================
-// import 区：引入需要用到的类
-// ============================================================
-import android.os.Bundle                                       // 系统传递给 onCreate 的状态包
-import androidx.activity.enableEdgeToEdge                      // 开启"边到边"显示（内容延伸到系统栏）
-import androidx.appcompat.app.AppCompatActivity                // Activity 父类（兼容旧版本 API）
-import androidx.core.view.ViewCompat                           // 兼容库，处理各版本 View 差异
-import androidx.core.view.WindowInsetsCompat                   // 系统栏边距（状态栏/导航栏）
-import androidx.recyclerview.widget.LinearLayoutManager        // 线性布局管理器（垂直/水平列表）
-import androidx.recyclerview.widget.RecyclerView               // 高性能可复用列表控件
-import com.example.weathernewsapp.adapter.NewsAdapter          // 我们自己写的 Adapter
-import com.example.weathernewsapp.data.FakeNewsData            // 我们自己写的假数据
-import com.example.weathernewsapp.model.News
-import android.util.Log
-/**
- * MainActivity —— App 的入口 Activity（启动页面）
- *
- * 继承自 AppCompatActivity：
- *   - AppCompat 系列会自动做旧版本兼容
- *   - 提供 Material Design 主题、ActionBar 等能力
- *   - Android Studio 默认新建 Empty Views Activity 就是它
- */
-class MainActivity : AppCompatActivity() {
+// ============ import 分区(按 Android 官方约定:android → androidx → 第三方 → 项目) ============
+import android.os.Bundle                                            // Activity 状态保存/恢复入参
+import androidx.activity.enableEdgeToEdge                           // Android 15+ 边到边模式(3.8 节)
+import androidx.core.view.ViewCompat                                // WindowInsets 兼容 API
+import androidx.core.view.WindowInsetsCompat                        // 系统栏 Inset 类型枚举
+import androidx.navigation.fragment.NavHostFragment                 // Navigation:承载 Fragment 的宿主
+import androidx.navigation.ui.setupWithNavController                // NavigationUI 扩展函数:一行绑定 BottomNav
+import com.example.weathernewsapp.common.LifecycleLoggingActivity   // 生命周期日志基类(day05 抽取)
+import com.google.android.material.bottomnavigation.BottomNavigationView  // Material 底部导航栏
 
-    private val TAG = "LC"
+/**
+ * ═══════════════════════════════════════════════════════════════════════════
+ * MainActivity —— App 的宿主 Activity
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * 【今日角色变化(vs Day04)】
+ *   Day04:自己 findViewById RecyclerView + 装 NewsAdapter + 处理点击跳转
+ *   Day05:所有列表逻辑迁到 NewsFragment,本类只负责两件事——
+ *          ① 装载 NavHostFragment
+ *          ② 把 BottomNavigationView 与 NavController 绑定
+ *
+ * 【继承 LifecycleLoggingActivity 的意义】
+ *   - 免写 7 个 onXxx 回调,日志自动打印(Logcat 过滤 "LC" 可见)
+ *   - 类名由基类通过 `this::class.java.simpleName` 自动获取,
+ *     日志会显示 "MainActivity -> onCreate"
+ *
+ * 【为什么 MainActivity 只做宿主?】
+ *   遵循单一职责原则:Activity 负责"应用外壳"(状态栏、底部导航、
+ *   NavHost),Fragment 负责"每个业务页面"。这样后续新增业务页时,
+ *   只需要建新 Fragment + 在 nav_graph 加一个 destination,
+ *   不用改 MainActivity。
+ * ═══════════════════════════════════════════════════════════════════════════
+ */
+class MainActivity : LifecycleLoggingActivity() {
+
     /**
-     * onCreate —— Activity 的第一个生命周期回调
-     *
-     * 触发时机：Activity 首次创建时（进入页面）
-     * 主要职责：
-     *   1) 调用父类实现
-     *   2) 设置布局 setContentView
-     *   3) 初始化 View、绑定数据、注册监听
-     *
-     * @param savedInstanceState 上次销毁前保存的状态（旋转屏幕、系统回收时会有值，正常首次进入为 null）
+     * Activity 唯一生命周期入口。
+     * 注意:由于继承了 LifecycleLoggingActivity,基类已经在 super.onCreate
+     * 里打印过日志,这里就不用再写 Log.d 了。
      */
     override fun onCreate(savedInstanceState: Bundle?) {
-        // 必须先调用父类，否则会崩溃
-        super.onCreate(savedInstanceState)
-        Log.d(TAG, "MainActivity -> onCreate")
-        // 开启"边到边显示"（Android 15+ 推荐做法）
-        //   - 内容可以延伸到状态栏、导航栏区域
-        //   - 视觉上更沉浸
-        //   - 需要下面 setOnApplyWindowInsetsListener 配合处理内边距，避免被系统栏遮挡
+        // ═══════════════════════════════════════════════════════════════
+        // ① enableEdgeToEdge() —— 开启"沉浸式"边到边模式
+        // ═══════════════════════════════════════════════════════════════
+        //   等价于旧 API:
+        //     window.setDecorFitsSystemWindows(false)
+        //     WindowCompat.setDecorFitsSystemWindows(window, false)
+        //   开启后:
+        //     · 状态栏 / 导航栏变透明,内容延伸到全屏
+        //     · Android 15 之后是**默认行为**,不主动 opt-in 也会强制开启
+        //   ⚠️ 必须在 super.onCreate 之前调用(Activity 主题相关),否则不生效。
         enableEdgeToEdge()
+        super.onCreate(savedInstanceState)          // ⚠️ 必须先调 super,保证基类日志、
+                                                    //     ViewModel、SavedState 正常初始化
+        setContentView(R.layout.activity_main)      // 加载 3.3 节创建的宿主布局
 
-        // 加载 layout：将 activity_main.xml 作为当前 Activity 的界面
-        //   - R.layout.activity_main 是编译器自动生成的资源 ID
-        //   - 系统会 inflate 这个 XML，并把根 View 挂到 Activity 的 ContentFrameLayout 中
-        setContentView(R.layout.activity_main)
+        // ═══════════════════════════════════════════════════════════════
+        // ② 给 BottomNav 加 padding,避免被系统导航条遮挡
+        // ═══════════════════════════════════════════════════════════════
+        //
+        // 【WindowInsets 是什么?】
+        //   系统告诉 App "你的 View 上下左右分别有多少 dp 被系统 UI(状态栏、
+        //   导航栏、输入法)占用"的元数据。
+        //
+        // 【setOnApplyWindowInsetsListener 的作用】
+        //   注册一个回调,系统在 dispatch WindowInsets 时会传给我们,
+        //   由我们决定如何"消费"这些 inset(通常是加 padding 或 margin)。
+        //
+        // 【Type.systemBars()】
+        //   同时包含状态栏 + 导航栏。三指手势条也算在导航栏里。
+        //
+        // 【为什么只加左右 + 底部 padding,不加顶部?】
+        //   BottomNav 在屏幕底部,只有下方会被导航栏遮挡,左右可能被曲面屏
+        //   或折叠屏侧边遮挡,而顶部不需要给状态栏让位。
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.bottomNav)) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            // 保留 View 原有的 top padding,只覆盖 left/right/bottom
+            v.setPadding(bars.left, v.paddingTop, bars.right, bars.bottom)
+            insets   // 返回原 insets(不 consume,允许子 View 继续接收)
+        }
 
-        // ---- 处理系统栏 insets：给根布局加上等于状态栏/导航栏高度的 padding ----
-        // ViewCompat.setOnApplyWindowInsetsListener 是兼容库封装的写法，
-        // 会在系统栏变化（如旋转、显示/隐藏键盘）时回调 lambda。
-        // 参数：
-        //   1) 目标 View：找到根布局（id=main）
-        //   2) lambda：接收 (view, insets)，返回 insets
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
-            // 取"系统栏"这一类的 insets（状态栏 + 导航栏 + Caption 栏）
-            // WindowInsetsCompat.Type.systemBars() 返回一个整型 mask
-            // getInsets(mask) 返回 Insets 对象，含 left/top/right/bottom 四个数值
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-
-            // 把这四个方向的 insets 应用到根布局的 padding
-            //   → 内容就不会被状态栏/导航栏遮挡
-            //   → v 就是 lambda 传入的 View（根布局 main）
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
-
-            // 必须返回 insets，让事件继续向子 View 分发（否则子 View 收不到）
+        // ═══════════════════════════════════════════════════════════════
+        // ③ 给 NavHost 加顶部 padding,避免 Fragment 顶部内容被状态栏挡住
+        // ═══════════════════════════════════════════════════════════════
+        //   可选步骤:如果 Fragment 顶部就是列表且不介意穿透到状态栏(比如
+        //   希望滚动内容从状态栏后面滑过),就不需要这段。
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.navHostFragment)) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(v.paddingLeft, bars.top, v.paddingRight, v.paddingBottom)
             insets
         }
 
-        // ==================== 绑定 RecyclerView ====================
-
-        // ============================================================
-        // 步骤 ①:处理数据 —— 用"复合 Comparator"实现两级排序
-        // ============================================================
-        // 需求:
-        //   优先级 1 -> 置顶新闻(isTop=true)排在最前
-        //   优先级 2 -> 同为置顶或同为普通时,按阅读量从高到低排
+        // ═══════════════════════════════════════════════════════════════
+        // ④ 拿到 NavHostFragment 实例 → 再拿 NavController
+        // ═══════════════════════════════════════════════════════════════
         //
-        // Kotlin 组合排序 API:
-        //   compareByDescending<T> { key }   → 生成 Comparator<T>,按 key 降序
-        //   .thenBy / .thenByDescending      → 前一级相等时的次级排序
+        // 为什么不能直接 findViewById<FragmentContainerView>(id).navController?
+        //   FragmentContainerView 只是"外壳 View",真正的 Fragment 实例由
+        //   FragmentManager 管理。想拿 NavController,必须先从 FragmentManager
+        //   拿到里面的 NavHostFragment,再取它的 navController。
         //
-        // ⚠️ 布尔比较规则:true > false(Boolean 实现了 Comparable)
-        //    所以 compareByDescending { it.isTop } 会把 true 放前面 ✅
+        // as NavHostFragment:
+        //   findFragmentById 返回的是 Fragment?(可空、且是父类型),
+        //   我们已经知道它就是 NavHostFragment,所以用非空强转 as。
+        //   ⚠️ 如果 activity_main.xml 里 android:name 写错(不是
+        //      androidx.navigation.fragment.NavHostFragment),这行会
+        //      抛 ClassCastException,是个常见坑。
+        val navHostFragment = supportFragmentManager
+            .findFragmentById(R.id.navHostFragment) as NavHostFragment
+
+        // 每个 NavHost 对应一个 NavController(导航控制器)。
+        // NavController 提供:
+        //   - navigate(destId)  跳转
+        //   - popBackStack()    退栈
+        //   - currentDestination 观察当前所在页面
+        val navController = navHostFragment.navController
+
+        // ═══════════════════════════════════════════════════════════════
+        // ⑤ 一行绑定 BottomNav ↔ NavController
+        // ═══════════════════════════════════════════════════════════════
         //
-        // sortedWith(comparator) 与 sortedBy { key } 的区别:
-        //   - sortedBy 只能按一个 key 单级排序
-        //   - sortedWith 接收 Comparator,支持任意复合规则
-        val displayList = FakeNewsData.newsList
-            .sortedWith(
-                compareByDescending<News> { it.isTop }        // 一级:置顶(true) 排前
-                    .thenByDescending { it.readCount }        // 二级:阅读量降序
-            )
-
-        // ============================================================
-        // 步骤 ②:日志验证排序结果
-        // ============================================================
-        // Log.d(tag, msg) 是 Android 系统日志,可在 Android Studio 底部
-        //   Logcat 面板过滤 "Day03" 查看
-        // take(3) 取前 3 条,map { it.title } 取标题拼成 List<String>
-        android.util.Log.d("Day03", "Top3 = ${displayList.take(3).map { it.title }}")
-
-        // ============================================================
-        // 步骤 ③:绑定到 RecyclerView
-        // ============================================================
-        // findViewById<T>(id) 是 Kotlin 泛型版本,不用像 Java 那样强转
-        val recyclerView = findViewById<RecyclerView>(R.id.recyclerViewNews)
-        // 必须给 RecyclerView 设置 LayoutManager,否则界面空白
-        //   LinearLayoutManager  = 线性列表(默认竖向,横向要传 HORIZONTAL)
-        //   GridLayoutManager    = 网格
-        //   StaggeredGridLayoutManager = 瀑布流
-        recyclerView.layoutManager = LinearLayoutManager(this)
-        // 把 Adapter 挂上去,RecyclerView 就会开始渲染
-        recyclerView.adapter = NewsAdapter(displayList) { news ->
-            // ⭐ 用 companion object 里的启动器,一行搞定
-            startActivity(NewsDetailActivity.newIntent(this, news))
-        }
-
-        // onCreate 到此结束
-        // 后续 Activity 会自动进入 onStart → onResume 生命周期
+        // setupWithNavController 内部做的三件事(读源码 NavigationUI.kt):
+        //   1. bottomNav.setOnItemSelectedListener { item ->
+        //        onNavDestinationSelected(item, navController)  // 按 item id 跳转
+        //      }
+        //   2. navController.addOnDestinationChangedListener { _, dest, _ ->
+        //        bottomNav.menu.findItem(dest.id)?.isChecked = true  // 同步选中态
+        //      }
+        //   3. bottomNav.setOnItemReselectedListener { /* 默认拦截,防止重复切换 */ }
+        //
+        // 换句话说:点 Tab → 切 Fragment;切 Fragment(比如深链/代码 navigate) →
+        // 更新 Tab 高亮。⭐ 全靠 menu item id 与 nav_graph destination id 相同来匹配。
+        findViewById<BottomNavigationView>(R.id.bottomNav)
+            .setupWithNavController(navController)
     }
-
-    override fun onStart()   { super.onStart();   Log.d(TAG, "MainActivity -> onStart") }
-    override fun onResume()  { super.onResume();  Log.d(TAG, "MainActivity -> onResume") }
-    override fun onPause()   { super.onPause();   Log.d(TAG, "MainActivity -> onPause") }
-    override fun onStop()    { super.onStop();    Log.d(TAG, "MainActivity -> onStop") }
-    override fun onRestart() { super.onRestart(); Log.d(TAG, "MainActivity -> onRestart") }
-    override fun onDestroy() { super.onDestroy(); Log.d(TAG, "MainActivity -> onDestroy") }
 }
