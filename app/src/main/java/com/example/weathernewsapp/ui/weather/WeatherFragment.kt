@@ -33,7 +33,21 @@ import kotlinx.coroutines.launch
  */
 class WeatherFragment : LifecycleLoggingFragment(R.layout.fragment_weather) {
 
-    private val repository = WeatherRepository()
+    // ⭐ Day 08:Repository 现在需要 Context 来初始化 Room 数据库。
+    //   用 by lazy 是因为:
+    //     1. Fragment 构造时 Context 还不存在(attached 之后才有),
+    //        requireContext() 在构造期调用会抛 IllegalStateException
+    //     2. lazy 默认是 SYNCHRONIZED 模式,第一次访问时才初始化,线程安全
+    //     3. 第一次访问仓库是在 onViewCreated -> loadWeather(),此时 Fragment
+    //        已经 attached,requireContext() 可用
+    //
+    //   requireContext().applicationContext 双保险:
+    //     · requireContext() 返回 Fragment 附着的 Context(通常是 MainActivity)
+    //     · .applicationContext 再取一次应用级 Context,避免 Activity 销毁时的内存泄漏
+    //     · (其实 AppDatabase.getInstance 内部也会再转一次 applicationContext)
+    private val repository: WeatherRepository by lazy {
+        WeatherRepository(requireContext().applicationContext)
+    }
 
     // ⭐ 记录"正在跑的加载任务",重试/切城市时先 cancel 旧的
     private var loadJob: Job? = null
@@ -46,6 +60,7 @@ class WeatherFragment : LifecycleLoggingFragment(R.layout.fragment_weather) {
     private var contentGroup: Group? = null
     private var errorGroup: Group? = null
     private var tvCityName: TextView? = null
+    private var tvOfflineTag: TextView? = null   // ⭐ Day 08:离线数据标签
     private var tvTemperature: TextView? = null
     private var tvWeatherDesc: TextView? = null
     private var tvWindSpeed: TextView? = null
@@ -61,6 +76,7 @@ class WeatherFragment : LifecycleLoggingFragment(R.layout.fragment_weather) {
         contentGroup   = view.findViewById(R.id.contentGroup)
         errorGroup     = view.findViewById(R.id.errorGroup)
         tvCityName     = view.findViewById(R.id.tvCityName)
+        tvOfflineTag   = view.findViewById(R.id.tvOfflineTag)
         tvTemperature  = view.findViewById(R.id.tvTemperature)
         tvWeatherDesc  = view.findViewById(R.id.tvWeatherDesc)
         tvWindSpeed    = view.findViewById(R.id.tvWindSpeed)
@@ -134,6 +150,15 @@ class WeatherFragment : LifecycleLoggingFragment(R.layout.fragment_weather) {
                 tvWeatherDesc?.text  = w.weatherDesc
                 tvWindSpeed?.text    = "风速:${w.windSpeedText}"
                 tvUpdateTime?.text   = "更新时间:${w.updateTime}"
+
+                // ⭐ Day 08:离线标签显隐
+                //   · w.isFromCache = true  → VISIBLE:显示橙色"📴 离线"标签
+                //     (此时数据来自 Room 缓存,网络请求失败)
+                //   · w.isFromCache = false → GONE:正常的实时数据,不显示
+                //   由于 tvOfflineTag 已经被加入 contentGroup 的 constraint_referenced_ids,
+                //   Loading/Error 状态下 contentGroup=GONE 时它会自动隐藏,
+                //   这里只需要处理 Success 内部的"显示/隐藏"切换即可。
+                tvOfflineTag?.visibility = if (w.isFromCache) View.VISIBLE else View.GONE
             }
             is WeatherUiState.Error -> {
                 progressBar?.visibility = View.GONE
@@ -150,6 +175,7 @@ class WeatherFragment : LifecycleLoggingFragment(R.layout.fragment_weather) {
         contentGroup = null
         errorGroup = null
         tvCityName = null
+        tvOfflineTag = null
         tvTemperature = null
         tvWeatherDesc = null
         tvWindSpeed = null
