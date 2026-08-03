@@ -14,6 +14,9 @@ import com.example.weathernewsapp.data.remote.RetrofitProvider
 import com.example.weathernewsapp.data.remote.WeatherApi
 import com.example.weathernewsapp.data.remote.dto.WeatherResponseDto
 import kotlinx.coroutines.CancellationException
+import com.example.weathernewsapp.data.datastore.SettingsDataStore
+import com.example.weathernewsapp.data.model.CityCoordinates
+import kotlinx.coroutines.flow.first
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -54,7 +57,12 @@ class WeatherRepository(
     context: Context,
 
     // 网络 API(默认走 RetrofitProvider 单例;测试时可以传 mock 实现)
-    private val api: WeatherApi = RetrofitProvider.weatherApi
+    private val api: WeatherApi = RetrofitProvider.weatherApi,
+
+    // ⭐ Day 09 新增:传入 SettingsDataStore,用于读用户设置的默认城市
+    //   调用方(Fragment)不需要传,因为给了默认值 SettingsDataStore(context.applicationContext)
+    //   测试时可以传 mock 实现
+    private val settingsDataStore: SettingsDataStore = SettingsDataStore(context.applicationContext)
 ) {
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -191,6 +199,39 @@ class WeatherRepository(
             windSpeedText   = "${cur.windSpeed} ${currentUnits.windSpeed}",
             updateTime      = cur.time,
             isFromCache     = isFromCache
+        )
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    //  ⭐ Day 09 新增:获取"用户设置的默认城市"的天气
+    // ═══════════════════════════════════════════════════════════════════════
+
+    /**
+     * ⭐ Day 09 新增:获取"用户设置的默认城市"的天气。
+     *
+     * 【流程】
+     *   1. 从 DataStore 读 defaultCityFlow 的当前值(用 .first())
+     *   2. 用 CityCoordinates 把城市名转成经纬度
+     *   3. 调用已有的 getCurrentWeather(city, lat, lng)
+     *
+     * 【为什么是 suspend?】
+     *   DataStore 的 first() 是挂起函数,需要在协程里调。
+     *   调用方(Fragment)本来就在 lifecycleScope.launch 里,直接调即可。
+     *
+     * @return NetworkResult<Weather> 和 getCurrentWeather 完全相同的返回类型
+     */
+    suspend fun getDefaultWeather(): NetworkResult<Weather> {
+        // 读用户设置的城市名,如果还没设置过,flow 会发射默认值 "北京"
+        val cityName = settingsDataStore.defaultCityFlow.first()
+
+        // 城市名 → 经纬度(找不到时兜底返回北京坐标)
+        val coords = CityCoordinates.fromCityNameOrDefault(cityName)
+
+        // 复用已有的网络+缓存逻辑
+        return getCurrentWeather(
+            cityName = coords.cityName,
+            lat = coords.lat,
+            lng = coords.lng
         )
     }
 

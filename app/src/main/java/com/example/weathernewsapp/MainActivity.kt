@@ -9,7 +9,10 @@ import androidx.navigation.fragment.NavHostFragment                 // Navigatio
 import androidx.navigation.ui.setupWithNavController                // NavigationUI 扩展函数:一行绑定 BottomNav
 import com.example.weathernewsapp.common.LifecycleLoggingActivity   // 生命周期日志基类(day05 抽取)
 import com.google.android.material.bottomnavigation.BottomNavigationView  // Material 底部导航栏
-
+import androidx.appcompat.app.AppCompatDelegate
+import com.example.weathernewsapp.data.datastore.SettingsDataStore
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 /**
  * ═══════════════════════════════════════════════════════════════════════════
  * MainActivity —— App 的宿主 Activity
@@ -54,6 +57,116 @@ class MainActivity : LifecycleLoggingActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)          // ⚠️ 必须先调 super,保证基类日志、
                                                     //     ViewModel、SavedState 正常初始化
+
+        // ═══════════════════════════════════════════════════════════════════════
+        //  ⭐ Day 09:在 setContentView 之前读 DataStore 的深色模式设置并应用
+        // ═══════════════════════════════════════════════════════════════════════
+        //
+        // 【为什么用 runBlocking 而不是 lifecycleScope.launch?】
+        //   如果用 launch,协程在后台异步读文件,主线程继续往下走 setContentView,
+        //   此时还没读到深色设置 → 界面先用浅色渲染 → 几百毫秒后读到了再 recreate
+        //   → 用户看到一次"白→黑"闪烁。
+        //
+        //   runBlocking 会阻塞主线程直到读到值(通常 10-50ms,因为 DataStore
+        //   有内存缓存,首次安装读文件也极快),然后再 setContentView,
+        //   保证第一次渲染就是正确的主题。
+        //
+        // 【runBlocking 会不会 ANR?】
+        //   不会。DataStore 首次读文件是在 IO 线程执行的,
+        //   runBlocking 只是让主线程挂起等结果,不是在主线程做磁盘 IO。
+        //   而且 DataStore 文件极小(几行键值对),读取耗时 < 50ms。
+        //   ⚠️ 但不要在 runBlocking 里做网络请求或大量计算,那才会卡。
+        //
+        // ── 逐行语法拆解 ──
+
+        // runBlocking { ... }  ← Kotlin 标准库中的【协程构建器】
+        //
+        //   runBlocking         ← 函数名,意思是"运行一个协程并阻塞当前线程直到它完成"
+        //                         ⚠️ 它是一个"桥接函数":把非协程世界(普通函数)和协程世界
+        //                            连接起来。只有在 main() 函数、测试、启动时读偏好
+        //                            这种"必须同步等待"的场景才用。
+        //                         通常的协程构建器(launch/async)不会阻塞线程,只有
+        //                         runBlocking 会阻塞。所以 Google 官方文档说"不要在生产
+        //                         代码里用 runBlocking",但"App 启动时读一个小偏好文件"
+        //                         是社区公认的可接受例外。
+        //
+        //   { ... }             ← Lambda 参数:runBlocking 接收一个 suspend Lambda,
+        //                         在 Lambda 内部可以调用 suspend 函数(如 .first())
+        //   runBlocking 的返回值类型就是 Lambda 最后一行的类型
+        //   这里我们没接收返回值,只用了副作用(设置深色模式)
+        runBlocking {
+            // ── 第 1 行:创建 SettingsDataStore 实例 + 读 settingsFlow ──
+
+            // val              ← 只读变量(赋值后不可改)
+            // settings          ← 变量名,类型是 UserSettings(由 Kotlin 类型推断自动推导)
+            // =                 ← 赋值运算符
+            //
+            // SettingsDataStore(...)  ← 调用构造函数创建实例
+            //   this@MainActivity     ← 【带标签的 this】,因为我们在 runBlocking 的
+            //                            Lambda 里,this 指向 Lambda 的接收者(runBlocking
+            //                            的 CoroutineScope),要访问 MainActivity 的
+            //                            applicationContext 就必须用 this@MainActivity
+            //   .applicationContext   ← Activity 的成员属性,返回应用级 Context(单例,
+            //                           不会被 Activity 销毁影响,避免内存泄漏)
+            //
+            // .settingsFlow         ← 访问 SettingsDataStore 的成员属性:
+            //                          类型是 Flow<UserSettings>
+            //                          每次 DataStore 值变化它会自动发射新值
+            //
+            // .first()              ← Flow 的【终止操作符】(terminal operator)
+            //                         它是一个 suspend 函数:
+            //                           1. 挂起当前协程,直到 Flow 发射第一个值
+            //                           2. 收到第一个值后,自动取消 collect,返回这个值
+            //                           3. 如果 Flow 为空(永远不会发生,因为 DataStore
+            //                              至少会发射一个值),抛出 NoSuchElementException
+            //                         这里我们只读"当前值"初始化 UI,不需要持续监听
+            val settings = SettingsDataStore(this@MainActivity.applicationContext)
+                .settingsFlow
+                .first()
+
+            // ── 第 2 行:if 表达式决定夜间模式常量 ──
+
+            // val nightMode = if (...) { ... } else { ... }
+            //   Kotlin 中 if 是【表达式】,不是语句!
+            //   这意味着 if 可以返回值,赋值给变量。
+            //   对比 Java:Java 的 if 是语句,不能赋值,必须写三元运算符 ? :
+            //
+            //   if (settings.darkMode)  ← 条件:settings.darkMode 是 Boolean 类型
+            //                              darkMode 是 UserSettings data class 的字段
+            //
+            //   AppCompatDelegate.MODE_NIGHT_YES  ← 伴生对象常量,值是 2
+            //   AppCompatDelegate.MODE_NIGHT_NO   ← 伴生对象常量,值是 1
+            //
+            //   整句效果:settings.darkMode=true 时 nightMode = MODE_NIGHT_YES,
+            //           否则 nightMode = MODE_NIGHT_NO
+            val nightMode = if (settings.darkMode) {
+                AppCompatDelegate.MODE_NIGHT_YES
+            } else {
+                AppCompatDelegate.MODE_NIGHT_NO
+            }
+
+            // ── 第 3 行:应用夜间模式 ──
+
+            // AppCompatDelegate          ← AndroidX 的委托类,负责 AppCompat 主题兼容
+            // .setDefaultNightMode(...)  ← 【伴生对象方法】(静态方法)
+            //                             设置全局夜间模式,影响所有 Activity
+            //                               MODE_NIGHT_FOLLOW_SYSTEM = -1
+            //                               MODE_NIGHT_NO            = 1
+            //                               MODE_NIGHT_YES           = 2
+            //                             调用后:
+            //                               1. 如果当前 Activity 在前台,系统会
+            //                                  recreate Activity(走 onDestroy→onCreate)
+            //                               2. 新主题立即生效(不用等重启)
+            //                               3. 这个值会被持久化到 AppCompat 内部配置,
+            //                                  下次启动不用重新设置(但我们的 DataStore
+            //                                  才是唯一真相源,所以每次启动还是要读
+            //                                  DataStore 再设一次)
+            AppCompatDelegate.setDefaultNightMode(nightMode)
+        }
+        // ↑ runBlocking 执行完毕:主线程被阻塞了约 10-50ms,
+        //   此时深色/浅色主题已设置好,后续 setContentView 渲染的
+        //   就是正确的主题,不会出现"白→黑"闪屏。
+
         setContentView(R.layout.activity_main)      // 加载 3.3 节创建的宿主布局
 
         // ═══════════════════════════════════════════════════════════════

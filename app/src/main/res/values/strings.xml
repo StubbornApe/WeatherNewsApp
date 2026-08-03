@@ -18,6 +18,8 @@
     <string name="tab_news">新闻</string>
     <string name="tab_weather">天气</string>
     <string name="tab_mine">我的</string>
+    <!-- ⭐ Day 09:追加"设置" -->
+    <string name="tab_settings">设置</string>
     <string name="placeholder_weather">天气页 - 开发中</string>
     <string name="placeholder_mine">我的 - 开发中</string>
 </resources>

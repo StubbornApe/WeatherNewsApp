@@ -103,11 +103,8 @@ class WeatherFragment : LifecycleLoggingFragment(R.layout.fragment_weather) {
         loadJob = viewLifecycleOwner.lifecycleScope.launch {
             // Repository 已经把异常收敛为 NetworkResult,这里不再 try/catch
             // (CancellationException 由结构化并发向上传播,不会走到这里的赋值)
-            val result = repository.getCurrentWeather(
-                cityName = "北京",
-                lat = 39.9042,
-                lng = 116.4074
-            )
+            // ⭐ Day 09:从 DataStore 读用户设置的默认城市,不再硬编码
+            val result = repository.getDefaultWeather()
             val nextState = when (result) {
                 is NetworkResult.Success -> WeatherUiState.Success(result.data)
                 is NetworkResult.Error   -> WeatherUiState.Error(result.type)

@@ -55,8 +55,8 @@
 
     <!-- 我的页(Day09 会重写) -->
     <fragment
-        android:id="@+id/mineFragment"
-        android:name="com.example.weathernewsapp.ui.mine.MineFragment"
-        android:label="@string/tab_mine"
-        tools:layout="@layout/fragment_placeholder" />
+        android:id="@+id/settingsFragment"
+        android:name="com.example.weathernewsapp.ui.settings.SettingsFragment"
+        android:label="@string/tab_settings"
+        tools:layout="@layout/fragment_settings" />
 </navigation>

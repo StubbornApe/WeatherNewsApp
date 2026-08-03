@@ -41,9 +41,9 @@
         android:icon="@drawable/ic_weather_24"
         android:title="@string/tab_weather" />
 
-    <!-- 我的 Tab:Day09 会接入 DataStore 做设置页 -->
+    <!-- ⭐ Day 09:把"我的"替换为"设置" -->
     <item
-        android:id="@+id/mineFragment"
-        android:icon="@drawable/ic_mine_24"
-        android:title="@string/tab_mine" />
+        android:id="@+id/settingsFragment"
+        android:icon="@drawable/ic_settings"
+        android:title="@string/tab_settings" />
 </menu>
