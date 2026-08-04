@@ -15,6 +15,11 @@ import com.google.android.material.button.MaterialButton
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
+// ⭐ Day 10 新增 import
+import com.example.weathernewsapp.data.datastore.SettingsDataStore
+import com.example.weathernewsapp.data.model.TempUnit
+import com.example.weathernewsapp.data.model.Weather
+
 /**
  * ═══════════════════════════════════════════════════════════════════════════
  * WeatherFragment —— 天气页(Day 07 版本:UiState + 取消旧任务)
@@ -68,6 +73,17 @@ class WeatherFragment : LifecycleLoggingFragment(R.layout.fragment_weather) {
     private var tvError: TextView? = null
     private var btnRetry: MaterialButton? = null
 
+    // ⭐ Day 10 新增:DataStore 和当前温度单位
+    private val settingsDataStore: SettingsDataStore by lazy {
+        SettingsDataStore(requireContext().applicationContext)
+    }
+
+    /** 当前温度单位,默认摄氏度 */
+    private var currentTempUnit: TempUnit = TempUnit.CELSIUS
+
+    /** 记住当前天气数据,单位变化时重新格式化 */
+    private var currentWeather: Weather? = null
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
@@ -87,6 +103,9 @@ class WeatherFragment : LifecycleLoggingFragment(R.layout.fragment_weather) {
         btnRetry?.setOnClickListener { loadWeather() }
 
         loadWeather()
+
+        // ⭐ Day 10 新增:监听温度单位变化
+        observeTempUnit()
     }
 
     /**
@@ -142,8 +161,11 @@ class WeatherFragment : LifecycleLoggingFragment(R.layout.fragment_weather) {
                 errorGroup?.visibility = View.GONE
 
                 val w = state.weather
+                currentWeather = w   // ⭐ Day 10:记住当前天气,供单位切换时使用
+
                 tvCityName?.text     = w.cityName
-                tvTemperature?.text  = w.temperatureText
+                // ⭐ Day 10 修改:用 Formatter 按当前单位格式化,而不是直接显示 temperatureText
+                updateTemperatureText(w)
                 tvWeatherDesc?.text  = w.weatherDesc
                 tvWindSpeed?.text    = "风速:${w.windSpeedText}"
                 tvUpdateTime?.text   = "更新时间:${w.updateTime}"
@@ -166,8 +188,36 @@ class WeatherFragment : LifecycleLoggingFragment(R.layout.fragment_weather) {
         }
     }
 
+    /**
+     * 监听 DataStore 中的温度单位设置.
+     * 用户在设置页切换 °C/°F 后,这个 Flow 会自动发射新值,
+     * 天气页不需要重新请求网络,只重新格式化温度文本即可.
+     */
+    private fun observeTempUnit() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            settingsDataStore.tempUnitFlow.collect { unit ->
+                currentTempUnit = unit
+                // 如果已有天气数据,用新单位重新格式化温度
+                currentWeather?.let { weather ->
+                    updateTemperatureText(weather)
+                }
+            }
+        }
+    }
+
+    /**
+     * 用当前温度单位格式化并更新温度 TextView.
+     */
+    private fun updateTemperatureText(weather: Weather) {
+        tvTemperature?.text = WeatherTextFormatter.formatTemperature(
+            celsius = weather.temperatureCelsius,
+            unit = currentTempUnit
+        )
+    }
+
     override fun onDestroyView() {
         loadJob = null   // Scope 会自动 cancel,这里只是清引用
+        currentWeather = null    // ⭐ Day 10 新增
         progressBar = null
         contentGroup = null
         errorGroup = null

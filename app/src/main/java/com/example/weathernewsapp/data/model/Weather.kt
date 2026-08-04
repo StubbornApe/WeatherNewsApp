@@ -25,11 +25,12 @@ package com.example.weathernewsapp.data.model
  * ═══════════════════════════════════════════════════════════════════════════
  */
 data class Weather(
-    val cityName: String,                // 城市名
-    val temperatureText: String,         // "28.5°C"
-    val weatherCode: Int,                // 原始 WMO 天气码
-    val weatherDesc: String,             // "多云"
-    val windSpeedText: String,           // "12.3 km/h"
-    val updateTime: String,              // "2026-07-28T10:00"
-    val isFromCache: Boolean = false     // Day 08 新增:是否来自 Room 缓存
+    val cityName: String,
+    val temperatureText: String,             // 保留:DTO 直接拼好的文本(兼容旧代码)
+    val temperatureCelsius: Double = 0.0,    // ⭐ Day 10 新增:摄氏度数值,用于单位换算
+    val weatherCode: Int,
+    val weatherDesc: String,
+    val windSpeedText: String,
+    val updateTime: String,
+    val isFromCache: Boolean = false
 )

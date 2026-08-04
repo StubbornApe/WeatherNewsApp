@@ -193,6 +193,7 @@ class WeatherRepository(
             cityName        = cityName,
             // 把数字温度拼上单位字符串(DTO 的 currentUnits 里是 "°C"),UI 直接显示
             temperatureText = "${cur.temperature}${currentUnits.temperature}",
+            temperatureCelsius  = cur.temperature,    // ⭐ Day 10 新增:保存数值温度
             weatherCode     = cur.weatherCode,
             // WMO 天气码 → 中文描述(0→"晴", 2→"多云" 等)
             weatherDesc     = WeatherCodeMapper.desc(cur.weatherCode),
