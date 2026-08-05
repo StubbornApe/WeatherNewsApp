@@ -116,13 +116,19 @@
         app:layout_constraintStart_toStartOf="parent"
         tools:text="更新时间:2026-07-28T10:00" />
 
-    <!-- 用 Group 批量控制"内容"的显隐 -->
+    <!--
+        用 Group 批量控制"内容"的显隐。
+        ⚠️ tvOfflineTag 不在这个 Group 里!因为 Group.setVisibility(VISIBLE)
+        会强制把所有引用的子 View 设为 VISIBLE,旋转重建时 View 状态恢复
+        可能导致 tvOfflineTag 被错误地显示出来(即使 render 设了 GONE)。
+        tvOfflineTag 的可见性由代码独立控制。
+    -->
     <androidx.constraintlayout.widget.Group
         android:id="@+id/contentGroup"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:visibility="gone"
-        app:constraint_referenced_ids="tvCityName,tvOfflineTag,tvTemperature,tvWeatherDesc,tvWindSpeed,tvUpdateTime"
+        app:constraint_referenced_ids="tvCityName,tvTemperature,tvWeatherDesc,tvWindSpeed,tvUpdateTime"
         tools:visibility="visible" />
 
     <!-- ③ 错误区:错误提示 + 重试按钮 -->

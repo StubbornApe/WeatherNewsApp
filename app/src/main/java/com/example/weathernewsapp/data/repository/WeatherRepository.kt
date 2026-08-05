@@ -16,6 +16,7 @@ import com.example.weathernewsapp.data.remote.dto.WeatherResponseDto
 import kotlinx.coroutines.CancellationException
 import com.example.weathernewsapp.data.datastore.SettingsDataStore
 import com.example.weathernewsapp.data.model.CityCoordinates
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
 /**
@@ -202,6 +203,9 @@ class WeatherRepository(
             isFromCache     = isFromCache
         )
     }
+
+    // ⭐ Day 11 新增:暴露默认城市 Flow,供 ViewModel 观察城市变化并自动刷新
+    val defaultCityFlow: Flow<String> = settingsDataStore.defaultCityFlow
 
     // ═══════════════════════════════════════════════════════════════════════
     //  ⭐ Day 09 新增:获取"用户设置的默认城市"的天气

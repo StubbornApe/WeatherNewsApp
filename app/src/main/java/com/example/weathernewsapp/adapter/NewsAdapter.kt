@@ -27,9 +27,9 @@ import com.example.weathernewsapp.model.News              // 数据模型
  *   3) 阅读量格式化（>1000 显示"1.2 万"）
  */
 class NewsAdapter(
-    // 主构造参数:接收外部传入的数据列表;private val = 生成私有只读属性
-    private val newsList: List<News>,
-    // ⭐ 新增:点击回调,由外部注入。Kotlin 高阶函数类型 (News) -> Unit
+    // Day 11: 改成 var,以支持 updateData() 全量刷新(MVVM 后由 collect 驱动)
+    private var newsList: List<News>,
+    // 点击回调,由外部注入。Kotlin 高阶函数类型 (News) -> Unit
     private val onItemClick: (News) -> Unit
 ) : RecyclerView.Adapter<NewsAdapter.NewsViewHolder>() {
     // ↑ 继承 RecyclerView.Adapter,泛型参数指定自己的 ViewHolder 类型
@@ -120,6 +120,19 @@ class NewsAdapter(
      *   override fun getItemCount(): Int { return newsList.size }
      */
     override fun getItemCount(): Int = newsList.size
+
+    /**
+     * Day 11 新增:全量替换数据并刷新列表。
+     * 由 NewsFragment 在 collect 到 viewModel.newsList 新值时调用。
+     *
+     * 为什么用 notifyDataSetChanged 而不是 DiffUtil?
+     *   今天是 MVVM 迁移第一步,最简单的全量刷新足够用。
+     *   Day 12 之后可换成 ListAdapter + DiffUtil 做增量更新(只刷新变化的 item,动画更顺)。
+     */
+    fun updateData(newList: List<News>) {
+        newsList = newList
+        notifyDataSetChanged()
+    }
 
     // ============= 私有工具函数区 =============
 
