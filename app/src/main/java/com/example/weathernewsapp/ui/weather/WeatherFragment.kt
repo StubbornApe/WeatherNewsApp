@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.View
 import android.widget.ProgressBar
 import android.widget.TextView
+import android.widget.Toast
 import androidx.constraintlayout.widget.Group
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
@@ -11,15 +12,11 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.weathernewsapp.R
 import com.example.weathernewsapp.common.LifecycleLoggingFragment
-import com.example.weathernewsapp.data.datastore.SettingsDataStore
-import com.example.weathernewsapp.data.model.TempUnit
-import com.example.weathernewsapp.data.model.Weather
 import com.google.android.material.button.MaterialButton
 import kotlinx.coroutines.launch
 
 class WeatherFragment : LifecycleLoggingFragment(R.layout.fragment_weather) {
 
-    // ⭐ Day 11:天气加载逻辑全部交给 ViewModel
     private val viewModel: WeatherViewModel by viewModels()
 
     private var progressBar: ProgressBar? = null
@@ -33,13 +30,6 @@ class WeatherFragment : LifecycleLoggingFragment(R.layout.fragment_weather) {
     private var tvUpdateTime: TextView? = null
     private var tvError: TextView? = null
     private var btnRetry: MaterialButton? = null
-
-    // 温度单位相关仍是"纯展示逻辑",今天暂留 Fragment;Day 12 会用 combine 整合进 ViewModel
-    private val settingsDataStore: SettingsDataStore by lazy {
-        SettingsDataStore(requireContext().applicationContext)
-    }
-    private var currentTempUnit: TempUnit = TempUnit.CELSIUS
-    private var currentWeather: Weather? = null
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -56,20 +46,13 @@ class WeatherFragment : LifecycleLoggingFragment(R.layout.fragment_weather) {
         tvError        = view.findViewById(R.id.tvError)
         btnRetry       = view.findViewById(R.id.btnRetry)
 
-        btnRetry?.setOnClickListener { viewModel.loadWeather() }
+        // 重试改为发意图给 ViewModel,由 reloadTrigger -> collectLatest 响应
+        btnRetry?.setOnClickListener { viewModel.retry() }
 
-        // 先订阅再触发。注意:首次加载由 ViewModel.init 自动调用,
-        // 这里不再手动 loadWeather(),否则旋转屏幕会重新请求、闪 Loading。
-        // 重试按钮仍然走 viewModel.loadWeather()。
         observeUiState()
-        observeTempUnit()
+        observeEvents()
     }
 
-    /**
-     * 观察 ViewModel 的 uiState。
-     * 用 repeatOnLifecycle(STARTED) 保证只在界面可见时收集,
-     * 退到后台自动取消 collect,回前台自动恢复,避免后台无谓刷新。
-     */
     private fun observeUiState() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -79,9 +62,22 @@ class WeatherFragment : LifecycleLoggingFragment(R.layout.fragment_weather) {
     }
 
     /**
-     * 纯 UI 渲染:根据状态切换可见性、填充文字。
-     * 这里不做任何网络/协程/业务判断。
+     * 收集一次性事件(Toast)。
+     * 用 repeatOnLifecycle 保证只在可见时收集;Channel 中的事件取走即消失,
+     * 旋转屏幕不会把已经弹过的 Toast 再弹一遍。
      */
+    private fun observeEvents() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.events.collect { event ->
+                    if (event is WeatherEvent.ShowToast) {
+                        Toast.makeText(requireContext(), event.message, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+    }
+
     private fun render(state: WeatherUiState) {
         when (state) {
             WeatherUiState.Idle -> {
@@ -100,10 +96,9 @@ class WeatherFragment : LifecycleLoggingFragment(R.layout.fragment_weather) {
                 errorGroup?.visibility = View.GONE
 
                 val w = state.weather
-                currentWeather = w
-
                 tvCityName?.text    = w.cityName
-                updateTemperatureText(w)
+                // ⭐ Day 12:温度文本由 ViewModel 算好,Fragment 直接用
+                tvTemperature?.text = state.temperatureText
                 tvWeatherDesc?.text = w.weatherDesc
                 tvWindSpeed?.text   = "风速:${w.windSpeedText}"
                 tvUpdateTime?.text  = "更新时间:${w.updateTime}"
@@ -118,28 +113,7 @@ class WeatherFragment : LifecycleLoggingFragment(R.layout.fragment_weather) {
         }
     }
 
-    /**
-     * 监听温度单位变化(Day 10 功能,保留在 Fragment)。
-     */
-    private fun observeTempUnit() {
-        viewLifecycleOwner.lifecycleScope.launch {
-            settingsDataStore.tempUnitFlow.collect { unit ->
-                currentTempUnit = unit
-                currentWeather?.let { updateTemperatureText(it) }
-            }
-        }
-    }
-
-    private fun updateTemperatureText(weather: Weather) {
-        tvTemperature?.text = WeatherTextFormatter.formatTemperature(
-            celsius = weather.temperatureCelsius,
-            unit = currentTempUnit
-        )
-    }
-
     override fun onDestroyView() {
-        // ViewModel 由系统管理,这里只清 View 引用
-        currentWeather = null
         progressBar = null
         contentGroup = null
         errorGroup = null

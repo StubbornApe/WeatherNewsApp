@@ -5,11 +5,18 @@ import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.weathernewsapp.common.NetworkResult
+import com.example.weathernewsapp.data.model.TempUnit
 import com.example.weathernewsapp.data.repository.WeatherRepository
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class WeatherViewModel(app: Application) : AndroidViewModel(app) {
@@ -18,85 +25,125 @@ class WeatherViewModel(app: Application) : AndroidViewModel(app) {
         private const val TAG = "WeatherVM"
     }
 
-    // Repository 需要 Context;用 AndroidViewModel 提供的 Application,
-    // 再取 applicationContext,避免持有 Activity/Fragment 导致泄漏。
     private val repository: WeatherRepository by lazy {
         WeatherRepository(app.applicationContext)
     }
 
-    // 可变状态流(内部可写):下划线前缀命名约定
-    private val _uiState = MutableStateFlow<WeatherUiState>(WeatherUiState.Idle)
+    // 天气加载状态(不含温度格式化)。这是"上游原始状态",只随网络请求变化。
+    private val _weatherState = MutableStateFlow<WeatherUiState>(WeatherUiState.Idle)
+    val weatherState: StateFlow<WeatherUiState> = _weatherState.asStateFlow()
 
-    // 只读状态流(对外暴露):Fragment 只能 collect,不能改
-    val uiState: StateFlow<WeatherUiState> = _uiState.asStateFlow()
+    // 重试/刷新触发器:值本身无意义,只要自增就会触发一次重新加载。
+    private val reloadTrigger = MutableStateFlow(0)
 
-    // 记录正在跑的加载任务,重试时先 cancel 旧的(防竞态,与 Day 07 一致)
-    private var loadJob: Job? = null
+    /**
+     * 对 Fragment 暴露的最终 UI 状态。
+     *
+     * 把"天气加载状态"和"温度单位"combine 到一起:
+     *   - 网络加载完成     -> weatherState 变 Success -> 重新算温度文本
+     *   - 用户切换 °C/°F  -> tempUnitFlow 发新值     -> 重新算温度文本(不发网络请求)
+     *
+     * stateIn 把冷的 combine 结果转成热的 StateFlow,
+     * WhileSubscribed(5000) 让旋转屏幕(通常 < 5 秒)不会重启上游、不会重新请求网络。
+     */
+    val uiState: StateFlow<WeatherUiState> = combine(
+        _weatherState,
+        repository.tempUnitFlow
+    ) { state, unit ->
+        if (state is WeatherUiState.Success) {
+            state.withTemperatureUnit(unit)
+        } else {
+            state
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = WeatherUiState.Idle
+    )
+
+    // 一次性事件通道(Toast 等)。BUFFERED 队列:send 入队,collect 取走即消失,
+    // 旋转屏幕不会重复弹出已经消费过的 Toast。
+    private val eventChannel = Channel<WeatherEvent>(Channel.BUFFERED)
+    val events = eventChannel.receiveAsFlow()
 
     init {
-        // 用 identityHashCode 区分不同实例,验证旋转时是否重建
         Log.d(TAG, "ViewModel created @ ${System.identityHashCode(this)}")
 
-        // 观察用户设置的默认城市:首次进入会发射当前城市,之后在设置页切换城市时
-        // 也会发射新城市名。每次发射都重新加载天气,实现"改城市自动刷新"。
-        //
-        // 这个 collect 跑在 viewModelScope 里,ViewModel 销毁时自动取消,
-        // 不会泄漏。配置变更(旋转)后 ViewModel 实例保留,collect 继续生效,
-        // 但不会重新订阅(因为 init 不再执行),所以不会重复请求。
+        // 合并"默认城市变化"和"重试触发"两个信号。
+        // 任意一个发新值,collectLatest 都会取消上一次未完成的加载、开始新的,
+        // 因此不再需要手写 loadJob?.cancel()。
         viewModelScope.launch {
-            repository.defaultCityFlow.collect { city ->
-                Log.d(TAG, "default city changed -> $city, reloading weather")
-                loadWeather()
+            combine(
+                repository.defaultCityFlow,
+                reloadTrigger
+            ) { city, _ -> city }
+                .collectLatest { city ->
+                    Log.d(TAG, "trigger load for city=$city")
+                    loadWeatherInternal(city)
+                }
+        }
+    }
+
+    /** Fragment 点"重试"按钮时调用:自增触发器,由 collectLatest 响应。 */
+    fun retry() {
+        Log.d(TAG, "retry requested")
+        reloadTrigger.update { it + 1 }
+    }
+
+    private suspend fun loadWeatherInternal(city: String) {
+        _weatherState.value = WeatherUiState.Loading
+
+        when (val result = repository.getDefaultWeather()) {
+            is NetworkResult.Success -> {
+                val weather = result.data
+                val current = _weatherState.value
+
+                // 缓存保护:已显示同城市新鲜数据时,忽略晚到的旧缓存(Day 11 逻辑保留)。
+                val shouldIgnore = weather.isFromCache &&
+                        current is WeatherUiState.Success &&
+                        current.weather.cityName == weather.cityName &&
+                        !current.weather.isFromCache
+
+                if (shouldIgnore) {
+                    Log.d(TAG, "已显示同城市新鲜数据,忽略缓存的旧数据(city=${weather.cityName})")
+                } else {
+                    Log.d(TAG, "loadWeather: -> Success(city=${weather.cityName})")
+                    _weatherState.value = WeatherUiState.Success(weather)
+                    if (weather.isFromCache) {
+                        eventChannel.send(WeatherEvent.ShowToast("网络不给力,已显示缓存数据"))
+                    }
+                }
+            }
+            is NetworkResult.Error -> {
+                Log.d(TAG, "loadWeather: -> Error(${result.type.userMessage})")
+                _weatherState.value = WeatherUiState.Error(result.type)
+                eventChannel.send(WeatherEvent.ShowToast(result.type.userMessage))
+            }
+            NetworkResult.Loading -> {
+                _weatherState.value = WeatherUiState.Loading
             }
         }
     }
 
     /**
-     * 加载天气。
-     * - 首次进入 / 切换城市:由 init 中的 defaultCityFlow.collect 自动触发
-     * - 点击重试按钮:由 Fragment 主动调用
+     * 按温度单位复制出一个带新 temperatureText 的 Success。
+     * 这里调用 Day 10 的纯函数 WeatherTextFormatter,逻辑从 Fragment 上移。
      */
-    fun loadWeather() {
-        loadJob?.cancel()
-        Log.d(TAG, "loadWeather: -> Loading")
-        _uiState.value = WeatherUiState.Loading
-
-        loadJob = viewModelScope.launch {
-            val result = repository.getDefaultWeather()
-            when (result) {
-                is NetworkResult.Success -> {
-                    // ⭐ 缓存保护:若当前已显示"同城市的新鲜数据",这次返回的却是缓存,
-                    //    说明是"旧请求失败走了缓存兜底",不要用旧缓存覆盖新鲜数据。
-                    //    只有"没有新鲜数据可保护"时才允许缓存数据上屏(首次进入断网兜底等)。
-                    val current = _uiState.value
-                    val shouldIgnore =
-                        result.data.isFromCache &&
-                        current is WeatherUiState.Success &&
-                        current.weather.cityName == result.data.cityName &&
-                        !current.weather.isFromCache
-
-                    if (shouldIgnore) {
-                        Log.d(TAG, "已显示同城市新鲜数据,忽略缓存的旧数据(city=${result.data.cityName})")
-                    } else {
-                        Log.d(TAG, "loadWeather: -> Success(city=${result.data.cityName})")
-                        _uiState.value = WeatherUiState.Success(result.data)
-                    }
-                }
-                is NetworkResult.Error -> {
-                    Log.d(TAG, "loadWeather: -> Error(${result.type.userMessage})")
-                    _uiState.value = WeatherUiState.Error(result.type)
-                }
-                NetworkResult.Loading -> {
-                    _uiState.value = WeatherUiState.Loading
-                }
-            }
-        }
+    private fun WeatherUiState.Success.withTemperatureUnit(
+        unit: TempUnit
+    ): WeatherUiState.Success {
+        val text = WeatherTextFormatter.formatTemperature(
+            celsius = weather.temperatureCelsius,
+            unit = unit
+        )
+        return if (text == temperatureText) this else copy(temperatureText = text)
     }
+}
 
-
-    override fun onCleared() {
-        super.onCleared()
-        Log.d(TAG, "onCleared")
-        loadJob = null
-    }
+/**
+ * 天气页的一次性事件。
+ * 用 sealed interface 便于将来扩展(导航、震动、Snackbar 等)。
+ */
+sealed interface WeatherEvent {
+    data class ShowToast(val message: String) : WeatherEvent
 }

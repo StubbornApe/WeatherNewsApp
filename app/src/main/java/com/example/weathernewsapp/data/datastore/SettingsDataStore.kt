@@ -12,6 +12,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.weathernewsapp.data.model.TempUnit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 
@@ -187,6 +188,12 @@ class SettingsDataStore(
             if (e is IOException) emit(emptyPreferences()) else throw e
         }
         .map { it[DEFAULT_CITY] ?: Defaults.DEFAULT_CITY }
+        // ⭐ Day 12 修复:只在城市真正变化时才发射。
+        //   dataStore.data 在"任意 key"变化时都会把整个 Preferences 重发一次,
+        //   导致切温度单位/深色模式也会让 defaultCityFlow 发射相同的城市名,
+        //   进而触发 ViewModel 的 combine → collectLatest 重新请求网络。
+        //   distinctUntilChanged() 过滤连续相等的值,从源头杜绝无关刷新。
+        .distinctUntilChanged()
 
     /** 深色模式的响应式流 */
     val darkModeFlow: Flow<Boolean> = context.dataStore.data
@@ -194,6 +201,7 @@ class SettingsDataStore(
             if (e is IOException) emit(emptyPreferences()) else throw e
         }
         .map { it[DARK_MODE] ?: Defaults.DARK_MODE }
+        .distinctUntilChanged()
 
     /** 温度单位的响应式流 */
     val tempUnitFlow: Flow<TempUnit> = context.dataStore.data
@@ -201,6 +209,7 @@ class SettingsDataStore(
             if (e is IOException) emit(emptyPreferences()) else throw e
         }
         .map { TempUnit.fromOrdinal(it[TEMP_UNIT]) }
+        .distinctUntilChanged()
 
     // ═══════════════════════════════════════════════════════════════════════
     //  写:suspend 方法,在协程里调用
