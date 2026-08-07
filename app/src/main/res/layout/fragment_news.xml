@@ -1,48 +1,72 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   ═══════════════════════════════════════════════════════════════
-  fragment_news.xml —— 新闻列表 Fragment 的布局
+  fragment_news.xml —— 新闻列表 Fragment 的布局(Day 13 三态版)
   ═══════════════════════════════════════════════════════════════
 
   【文件位置】res/layout/fragment_news.xml
   【被谁 inflate】NewsFragment(通过主构造 Fragment(R.layout.fragment_news))
 
-  【设计说明】
-    整个布局就是一个 RecyclerView 作为根 View,不需要额外包 FrameLayout /
-    ConstraintLayout。理由:
-      · 布局层级越少越省性能(减少一次 measure/layout/draw)
-      · 后续加"下拉刷新" → 只需外面包一层 SwipeRefreshLayout
-      · 后续加"空视图" → 用 ViewStub 或在 Adapter 里判断 itemCount
+  【Day 13 改造】
+    原布局是"单个 RecyclerView 作根"(Day 02),无法叠加加载圈/错误提示。
+    现在外面包一层 FrameLayout,叠三层:
+      ① recyclerView    列表(正常态)
+      ② progressBar     加载中回转圈(默认 gone)
+      ③ errorContainer  错误提示 + 重试按钮(默认 gone)
+    三者默认都 gone,运行时由 NewsFragment 根据 Loading/Error/Success 切可见性。
 
   【关键属性】
-    android:id="@+id/recyclerView"
-      → 与 Day04 保持同名,方便 NewsFragment 里 view.findViewById 引用
-
-    android:background="@color/card_bg"
-      → 卡片背景色,与 Day02 定义的浅灰色一致,让卡片之间有对比
-
-    android:clipToPadding="false"
-      → ⭐ 关键点:允许 item 滚动时"钻进" padding 区域,
-        否则顶部/底部第一个/最后一个 item 会被 padding 卡住看不全。
-        与下面的 paddingVertical="8dp" 配合,实现"内容与边缘留 8dp 呼吸空间,
-        但滚动到边界时仍能看到完整 item"的效果。
-
-    android:paddingHorizontal="12dp"
-    android:paddingVertical="8dp"
-      → 与 Day02 定义的卡片间距一致
-
-    tools:listitem="@layout/item_news"
-      → ⚠️ 仅 Design 面板预览用(tools: 命名空间不打包)。让 Preview
-        显示 item_news 的样子,方便可视化调整布局。运行时无效。
+    recyclerView:  id 保持 @+id/recyclerView(Day 04 起 NewsFragment 引用)
+    progressBar / errorContainer / tvError / btnRetry:
+      与 3.9 NewsFragment 的 findViewById 保持一致,id 不可改名
 -->
-<androidx.recyclerview.widget.RecyclerView
+<FrameLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/recyclerView"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/card_bg"
-    android:clipToPadding="false"
-    android:paddingHorizontal="12dp"
-    android:paddingVertical="8dp"
-    tools:listitem="@layout/item_news" />
+    android:background="@color/card_bg">
+
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/recyclerView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:padding="8dp"
+        tools:listitem="@layout/item_news"/>
+
+    <ProgressBar
+        android:id="@+id/progressBar"
+        style="?android:attr/progressBarStyleLarge"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/errorContainer"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="24dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/tvError"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="加载失败"
+            android:textSize="16sp" />
+
+        <Button
+            android:id="@+id/btnRetry"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="重试" />
+    </LinearLayout>
+
+</FrameLayout>

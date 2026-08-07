@@ -1,8 +1,15 @@
+import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     id("kotlin-parcelize")
     alias(libs.plugins.ksp)
+}
+
+// 读取 local.properties（用于注入 TianAPI Key）
+val localProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) load(f.inputStream())
 }
 
 android {
@@ -21,6 +28,13 @@ android {
         ksp {
             arg("room.schemaLocation", "$projectDir/schemas")
         }
+
+        // ⭐ Day 13 新增：把 TianAPI Key 注入 BuildConfig
+        buildConfigField(
+            "String",
+            "TIANAPI_KEY",
+            "\"${localProps.getProperty("TIANAPI_KEY", "")}\""
+        )
     }
 
     buildFeatures {
@@ -75,4 +89,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.fragment.ktx)
+
+    // ⭐ Day 13 挑战 3 新增:Coil 图片加载
+    implementation(libs.coil)
 }

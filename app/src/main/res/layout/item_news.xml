@@ -64,26 +64,23 @@
              - constraintTop_toTopOf="parent"     → 顶部对齐父容器顶部
              - tools:text     → 只在预览器中显示"科",打包时忽略
         -->
-        <TextView
-            android:id="@+id/tvCoverPlaceholder"
+        <ImageView
+            android:id="@+id/ivCover"
             android:layout_width="100dp"
             android:layout_height="80dp"
             android:background="@drawable/bg_cover_placeholder"
-            android:gravity="center"
-            android:textColor="#FFFFFF"
-            android:textSize="28sp"
-            android:textStyle="bold"
+            android:scaleType="centerCrop"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent"
-            tools:text="科" />
+            tools:src="@color/cat_default" />
 
         <!-- ============ 2. 置顶徽标(仅置顶新闻显示) ============
              一个小红标签,text="置顶",背景是 3.5 节的 bg_badge_top。
              - marginStart=12dp    → 与左边色块保持间距
              - padding*=6dp/2dp    → 让文字与背景之间留空,徽标更饱满
              - visibility="gone"   → 默认不显示;Adapter 里判断 isTop=true 时改成 VISIBLE
-             - constraintStart_toEndOf="@id/tvCoverPlaceholder"  → 贴在色块右侧
-             - constraintTop_toTopOf="@id/tvCoverPlaceholder"    → 与色块顶部对齐
+             - constraintStart_toEndOf="@id/ivCover"  → 贴在封面右侧
+             - constraintTop_toTopOf="@id/ivCover"    → 与封面顶部对齐
              - tools:visibility="visible" → 预览时强制显示,方便调整位置
         -->
         <TextView
@@ -99,8 +96,8 @@
             android:textSize="10sp"
             android:textStyle="bold"
             android:visibility="gone"
-            app:layout_constraintStart_toEndOf="@id/tvCoverPlaceholder"
-            app:layout_constraintTop_toTopOf="@id/tvCoverPlaceholder"
+            app:layout_constraintStart_toEndOf="@id/ivCover"
+            app:layout_constraintTop_toTopOf="@id/ivCover"
             tools:visibility="visible" />
 
         <!-- ============ 3. 标题 ============
@@ -122,7 +119,7 @@
             android:textSize="16sp"
             android:textStyle="bold"
             app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toEndOf="@id/tvCoverPlaceholder"
+            app:layout_constraintStart_toEndOf="@id/ivCover"
             app:layout_constraintTop_toBottomOf="@id/tvBadgeTop"
             tools:text="Android 15 正式发布,新增预测性返回手势与照片权限" />
 
@@ -143,7 +140,7 @@
             android:textColor="@color/text_secondary"
             android:textSize="13sp"
             app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toEndOf="@id/tvCoverPlaceholder"
+            app:layout_constraintStart_toEndOf="@id/ivCover"
             app:layout_constraintTop_toBottomOf="@id/tvTitle"
             tools:text="Google 推出 Android 15,新增预测性返回手势与部分照片/视频权限……" />
 
@@ -169,7 +166,7 @@
             android:textColor="@color/text_hint"
             android:textSize="12sp"
             app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toEndOf="@id/tvCoverPlaceholder"
+            app:layout_constraintStart_toEndOf="@id/ivCover"
             app:layout_constraintTop_toBottomOf="@id/tvSummary"
             tools:text="新华社 · 2 小时前 · 1.2 万阅读" />
 

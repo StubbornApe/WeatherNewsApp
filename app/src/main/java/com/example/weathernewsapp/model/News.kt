@@ -34,6 +34,7 @@ data class News(
     val author: String,
     val time: String,
     val imageUrl: String? = null,
+    val url: String? = null,
     val category: String = "综合",
     val isTop: Boolean = false,
     val readCount: Int = 0

@@ -1,39 +1,53 @@
 package com.example.weathernewsapp.ui.news
 
-import androidx.lifecycle.ViewModel
-import com.example.weathernewsapp.data.FakeNewsData
-import com.example.weathernewsapp.model.News
+import android.app.Application
+import android.util.Log
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.weathernewsapp.common.NetworkResult
+import com.example.weathernewsapp.data.repository.NewsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
-/**
- * NewsViewModel —— 新闻页的 ViewModel（Day 11）
- *
- * 为什么用普通 ViewModel() 而不是 AndroidViewModel?
- *   新闻数据来自内存里的 FakeNewsData,不需要 Context、不需要 Repository,
- *   没有任何理由持有 Application。这正好对比 WeatherViewModel:
- *   需要 Context 才用 AndroidViewModel,否则用普通 ViewModel。
- *
- * 为什么没有 viewModelScope.launch?
- *   排序是同步瞬时操作,直接在 init 里给 _newsList.value 赋值即可。
- *   等 Day 13 新闻接入网络后,才需要协程和 Loading/Error 状态。
- */
-class NewsViewModel : ViewModel() {
+class NewsViewModel(app: Application) : AndroidViewModel(app) {
 
-    // 可变状态流(内部可写):下划线前缀命名约定
-    private val _newsList = MutableStateFlow<List<News>>(emptyList())
+    companion object {
+        private const val TAG = "NewsVM"
+    }
 
-    // 只读状态流(对外暴露):Fragment 只能 collect,不能改
-    val newsList: StateFlow<List<News>> = _newsList.asStateFlow()
+    private val repository: NewsRepository by lazy { NewsRepository() }
+
+    private val _uiState = MutableStateFlow<NewsUiState>(NewsUiState.Idle)
+    val uiState: StateFlow<NewsUiState> = _uiState.asStateFlow()
 
     init {
-        // 假数据:置顶优先 + 阅读量降序(逻辑从 NewsFragment 搬过来)
-        // compareByDescending<News> { it.isTop }  →  Boolean 降序:true 在前
-        // .thenByDescending { it.readCount }      →  同组内按阅读量降序
-        _newsList.value = FakeNewsData.newsList.sortedWith(
-            compareByDescending<News> { it.isTop }
-                .thenByDescending { it.readCount }
-        )
+        Log.d(TAG, "ViewModel created @ ${System.identityHashCode(this)}")
+        loadNews()
+    }
+
+    fun retry() {
+        Log.d(TAG, "retry requested")
+        loadNews()
+    }
+
+    private fun loadNews() {
+        viewModelScope.launch {
+            _uiState.value = NewsUiState.Loading
+            when (val result = repository.getNews()) {
+                is NetworkResult.Success -> {
+                    Log.d(TAG, "loadNews: -> Success(${result.data.size} items)")
+                    _uiState.value = NewsUiState.Success(result.data)
+                }
+                is NetworkResult.Error -> {
+                    Log.d(TAG, "loadNews: -> Error(${result.type.userMessage})")
+                    _uiState.value = NewsUiState.Error(result.type)
+                }
+                NetworkResult.Loading -> {
+                    _uiState.value = NewsUiState.Loading
+                }
+            }
+        }
     }
 }

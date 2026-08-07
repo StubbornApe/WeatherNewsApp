@@ -8,6 +8,8 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.util.Log
 import android.view.View
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.TextView
 // androidx.*       —— AndroidX 兼容库(Jetpack)
 import androidx.activity.enableEdgeToEdge
@@ -135,6 +137,7 @@ class NewsDetailActivity : LifecycleLoggingActivity() {
         // ─────────── 2.4 绑定 UI —— 把 News 数据填充到各 View ───────────
         // 抽取一个私有函数 bindNews(),让 onCreate 保持"编排"角色,不写业务细节
         bindNews(news)
+        setupWeb(news)
 
         // ─────────── 2.5 注册返回回调(现代化的可预测返回) ───────────
         // 从 Android 13(API 33)起,`onBackPressed()` 覆写被标记 @Deprecated,
@@ -166,6 +169,29 @@ class NewsDetailActivity : LifecycleLoggingActivity() {
     override fun onSupportNavigateUp(): Boolean {
         onBackPressedDispatcher.onBackPressed()
         return true    // 返回 true 表示"我已处理"
+    }
+
+    // ═════════════════════════════════════════════════════════════════
+    // 挑战 2 新增:setupWeb —— 有 url 用 WebView 加载原文,无 url 显示摘要
+    //    - WebView 在 Android 9+ 默认禁止明文 http 流量(见常见问题 cleartext)
+    //    - webViewClient 让链接在当前 WebView 内打开,不进系统浏览器
+    // ═════════════════════════════════════════════════════════════════
+    private fun setupWeb(news: News) {
+        val web = findViewById<WebView>(R.id.webDetail)
+        val scroll = findViewById<View>(R.id.detailScroll)
+        val url = news.url
+
+        if (url.isNullOrBlank()) {
+            scroll.visibility = View.VISIBLE
+            web.visibility = View.GONE
+        } else {
+            scroll.visibility = View.GONE
+            web.visibility = View.VISIBLE
+            web.settings.javaScriptEnabled = true
+            web.settings.useWideViewPort = true
+            web.webViewClient = WebViewClient()
+            web.loadUrl(url)
+        }
     }
 
     // ═════════════════════════════════════════════════════════════════
@@ -244,5 +270,17 @@ class NewsDetailActivity : LifecycleLoggingActivity() {
         count >= 10000 -> String.format("%.1f 万", count / 10000.0)
         count >= 1000  -> String.format("%.1fk", count / 1000.0)
         else           -> count.toString()
+    }
+
+    // ═════════════════════════════════════════════════════════════════
+    // 挑战 2 新增:onDestroy —— 释放 WebView,防内存泄漏
+    //    顺序:先 stopLoading() 再 destroy(),不能反
+    // ═════════════════════════════════════════════════════════════════
+    override fun onDestroy() {
+        findViewById<WebView>(R.id.webDetail)?.let {
+            it.stopLoading()
+            it.destroy()
+        }
+        super.onDestroy()
     }
 }

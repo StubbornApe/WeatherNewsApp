@@ -188,4 +188,19 @@ object RetrofitProvider {
     val weatherApi: WeatherApi by lazy {
         retrofit.create(WeatherApi::class.java)
     }
+
+    // ⭐ Day 13 新增：天行数据 baseUrl（必须以 / 结尾）
+    private const val NEWS_BASE_URL = "https://api.tianapi.com/"
+
+    private val newsRetrofit: Retrofit by lazy {
+        Retrofit.Builder()
+            .baseUrl(NEWS_BASE_URL)
+            .client(okHttpClient)          // 复用天气的 OkHttpClient
+            .addConverterFactory(GsonConverterFactory.create())
+            .build()
+    }
+
+    val newsApi: NewsApi by lazy {
+        newsRetrofit.create(NewsApi::class.java)
+    }
 }
