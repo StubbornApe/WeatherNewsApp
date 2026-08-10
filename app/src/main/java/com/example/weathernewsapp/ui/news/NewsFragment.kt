@@ -11,12 +11,14 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import kotlinx.coroutines.launch
 import com.example.weathernewsapp.NewsDetailActivity
 import com.example.weathernewsapp.R
 import com.example.weathernewsapp.adapter.NewsAdapter
 import com.example.weathernewsapp.common.LifecycleLoggingFragment
-import kotlinx.coroutines.launch
+import dagger.hilt.android.AndroidEntryPoint
 
+@AndroidEntryPoint
 class NewsFragment : LifecycleLoggingFragment(R.layout.fragment_news) {
 
     private val viewModel: NewsViewModel by viewModels()

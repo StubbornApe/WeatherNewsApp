@@ -12,14 +12,15 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.appcompat.widget.SwitchCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import com.example.weathernewsapp.R
 import com.example.weathernewsapp.data.datastore.SettingsDataStore
 import com.example.weathernewsapp.data.model.CityCoordinates
 import com.example.weathernewsapp.data.model.TempUnit
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 /**
  * ═══════════════════════════════════════════════════════════════════════════
  * SettingsFragment —— 设置页
@@ -43,8 +44,8 @@ import kotlinx.coroutines.runBlocking
  *   也会被取消(CancellationException),不会泄漏。
  * ═══════════════════════════════════════════════════════════════════════════
  */
+@AndroidEntryPoint
 class SettingsFragment : Fragment() {
-
     // ═══════════════════════════════════════════════════════════════════════
     //  视图引用
     // ═══════════════════════════════════════════════════════════════════════
@@ -57,13 +58,13 @@ class SettingsFragment : Fragment() {
     // ═══════════════════════════════════════════════════════════════════════
 
     /**
-     * SettingsDataStore 实例。用 by lazy 延迟创建:
-     *   1. Fragment 构造时没有 Context,不能直接传
-     *   2. onViewCreated 时才第一次访问 settingsDataStore,此时 requireContext() 可用
+     * SettingsDataStore 实例。由 Hilt 字段注入(@Inject + @AndroidEntryPoint):
+     *   1. 编译期 Hilt 生成注入代码,运行时 Hilt 在 onAttach 之后才赋值
+     *   2. 所以在 onAttach / onViewCreated / 更后面访问都安全
+     *   3. ⚠️ 不要在构造器或属性初始化器里访问(@Inject 还没执行,会 NPE)
+     *   4. 已经删掉原 by lazy { SettingsDataStore(context) } 的手动创建
      */
-    private val settingsDataStore: SettingsDataStore by lazy {
-        SettingsDataStore(requireContext().applicationContext)
-    }
+    @Inject lateinit var settingsDataStore: SettingsDataStore
 
     /**
      * 初始化标志位。

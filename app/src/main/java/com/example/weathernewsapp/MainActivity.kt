@@ -11,6 +11,7 @@ import com.example.weathernewsapp.common.LifecycleLoggingActivity   // 生命周
 import com.google.android.material.bottomnavigation.BottomNavigationView  // Material 底部导航栏
 import androidx.appcompat.app.AppCompatDelegate
 import com.example.weathernewsapp.data.datastore.SettingsDataStore
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 /**
@@ -36,6 +37,7 @@ import kotlinx.coroutines.runBlocking
  *   不用改 MainActivity。
  * ═══════════════════════════════════════════════════════════════════════════
  */
+@AndroidEntryPoint
 class MainActivity : LifecycleLoggingActivity() {
 
     /**

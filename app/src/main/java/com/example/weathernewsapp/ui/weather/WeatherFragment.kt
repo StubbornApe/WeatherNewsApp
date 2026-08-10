@@ -10,11 +10,13 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.launch
 import com.example.weathernewsapp.R
 import com.example.weathernewsapp.common.LifecycleLoggingFragment
 import com.google.android.material.button.MaterialButton
-import kotlinx.coroutines.launch
+import dagger.hilt.android.AndroidEntryPoint
 
+@AndroidEntryPoint
 class WeatherFragment : LifecycleLoggingFragment(R.layout.fragment_weather) {
 
     private val viewModel: WeatherViewModel by viewModels()

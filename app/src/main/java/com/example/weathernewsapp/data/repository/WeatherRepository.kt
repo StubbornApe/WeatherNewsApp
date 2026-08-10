@@ -1,24 +1,23 @@
-package com.example.weathernewsapp.data.repository
+﻿package com.example.weathernewsapp.data.repository
 
-import android.content.Context
 import android.util.Log
 import com.example.weathernewsapp.common.NetworkResult
 import com.example.weathernewsapp.common.retryOnNetworkError
 import com.example.weathernewsapp.common.toErrorType
-import com.example.weathernewsapp.data.local.AppDatabase
+import com.example.weathernewsapp.data.datastore.SettingsDataStore
+import com.example.weathernewsapp.data.local.dao.WeatherDao
 import com.example.weathernewsapp.data.local.entity.toDomain
 import com.example.weathernewsapp.data.local.entity.toEntity
+import com.example.weathernewsapp.data.model.CityCoordinates
+import com.example.weathernewsapp.data.model.TempUnit
 import com.example.weathernewsapp.data.model.Weather
 import com.example.weathernewsapp.data.model.WeatherCodeMapper
-import com.example.weathernewsapp.data.remote.RetrofitProvider
 import com.example.weathernewsapp.data.remote.WeatherApi
 import com.example.weathernewsapp.data.remote.dto.WeatherResponseDto
 import kotlinx.coroutines.CancellationException
-import com.example.weathernewsapp.data.datastore.SettingsDataStore
-import com.example.weathernewsapp.data.model.CityCoordinates
-import com.example.weathernewsapp.data.model.TempUnit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import javax.inject.Inject
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -52,31 +51,20 @@ import kotlinx.coroutines.flow.first
  *   这就是分层的好处——数据来源变化不影响上层。
  * ═══════════════════════════════════════════════════════════════════════════
  */
-class WeatherRepository(
-    // ⭐ Day 08 新增:需要 Context 来初始化 AppDatabase 单例
-    //   调用方应该传 applicationContext(在 Fragment 里用 requireContext().applicationContext),
-    //   AppDatabase.getInstance 内部也会再转一次 applicationContext 双保险。
-    context: Context,
+class WeatherRepository @Inject constructor(
+    // ⭐ Day 08 旧写法已删:不再需要 Context 来初始化 AppDatabase
+    //   现在 WeatherDao 由 Hilt 注入(见 di/AppModule.kt 的 provideWeatherDao)
 
-    // 网络 API(默认走 RetrofitProvider 单例;测试时可以传 mock 实现)
-    private val api: WeatherApi = RetrofitProvider.weatherApi,
+    // 网络 API(由 Hilt 注入,见 di/AppModule.kt 的 provideWeatherApi)
+    private val api: WeatherApi,
 
-    // ⭐ Day 09 新增:传入 SettingsDataStore,用于读用户设置的默认城市
-    //   调用方(Fragment)不需要传,因为给了默认值 SettingsDataStore(context.applicationContext)
-    //   测试时可以传 mock 实现
-    private val settingsDataStore: SettingsDataStore = SettingsDataStore(context.applicationContext)
+    // 用户设置存储(由 Hilt 注入,见 di/AppModule.kt 的 provideSettingsDataStore)
+    private val settingsDataStore: SettingsDataStore,
+
+    // ⭐ Day 14 新增:WeatherDao 由 Hilt 注入,不再手动从 db 取
+    //   替代原来的 `private val db = ...; private val dao = db.weatherDao()` 两行样板代码
+    private val dao: WeatherDao
 ) {
-
-    // ═══════════════════════════════════════════════════════════════════════
-    //  Room 数据库和 DAO 初始化
-    // ═══════════════════════════════════════════════════════════════════════
-    //
-    // 直接在这里 `private val db = AppDatabase.getInstance(context.applicationContext)`
-    // 等价于 lazy 首次访问时初始化——因为 Repository 实例本身在 Fragment 里是 by lazy,
-    // 所以 db 和 dao 也会在第一次真正调 getCurrentWeather 时才创建,
-    // App 启动速度不受影响。
-    private val db = AppDatabase.getInstance(context.applicationContext)
-    private val dao = db.weatherDao()
 
     /**
      * 获取指定城市的天气。

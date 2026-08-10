@@ -1,8 +1,6 @@
 package com.example.weathernewsapp.ui.weather
 
-import android.app.Application
 import android.util.Log
-import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.weathernewsapp.common.NetworkResult
 import com.example.weathernewsapp.data.model.TempUnit
@@ -18,15 +16,19 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import androidx.lifecycle.ViewModel
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 
-class WeatherViewModel(app: Application) : AndroidViewModel(app) {
+@HiltViewModel
+class WeatherViewModel @Inject constructor(
+    // ⭐ Day 14 改动:由"自己 new"改为"Hilt 注入"
+    //   删除原来的:private val repository: WeatherRepository by lazy { WeatherRepository(app.applicationContext) }
+    private val repository: WeatherRepository
+) : ViewModel() {        // ⭐ Day 14 改动:基类 AndroidViewModel → ViewModel
 
     companion object {
         private const val TAG = "WeatherVM"
-    }
-
-    private val repository: WeatherRepository by lazy {
-        WeatherRepository(app.applicationContext)
     }
 
     // 天气加载状态(不含温度格式化)。这是"上游原始状态",只随网络请求变化。

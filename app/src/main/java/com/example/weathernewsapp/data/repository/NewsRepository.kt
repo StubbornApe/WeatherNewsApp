@@ -1,20 +1,21 @@
 package com.example.weathernewsapp.data.repository
 
 import android.util.Log
-import com.example.weathernewsapp.BuildConfig
 import com.example.weathernewsapp.common.ErrorType
 import com.example.weathernewsapp.common.NetworkResult
 import com.example.weathernewsapp.common.retryOnNetworkError
 import com.example.weathernewsapp.data.FakeNewsData
 import com.example.weathernewsapp.data.remote.NewsApi
-import com.example.weathernewsapp.data.remote.RetrofitProvider
 import com.example.weathernewsapp.data.remote.dto.NewsItemDto
+import com.example.weathernewsapp.di.NewsChannel
+import com.example.weathernewsapp.di.TianApiKey
 import com.example.weathernewsapp.model.News
+import javax.inject.Inject
 
-class NewsRepository(
-    private val api: NewsApi = RetrofitProvider.newsApi,
-    private val apiKey: String = BuildConfig.TIANAPI_KEY,
-    private val channel: String = "keji"
+class NewsRepository @Inject constructor(
+    private val api: NewsApi,
+    @TianApiKey private val apiKey: String,
+    @NewsChannel private val channel: String
 ) {
 
     suspend fun getNews(): NetworkResult<List<News>> {

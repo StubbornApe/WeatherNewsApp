@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     id("kotlin-parcelize")
     alias(libs.plugins.ksp)
+    alias(libs.plugins.hilt)              // ⭐ Day 14 新增
 }
 
 // 读取 local.properties（用于注入 TianAPI Key）
@@ -92,4 +93,8 @@ dependencies {
 
     // ⭐ Day 13 挑战 3 新增:Coil 图片加载
     implementation(libs.coil)
+
+    // ⭐ Day 14 新增：Hilt 依赖注入
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
 }

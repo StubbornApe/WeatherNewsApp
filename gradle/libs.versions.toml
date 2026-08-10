@@ -18,6 +18,7 @@ datastore = "1.1.1"
 lifecycle = "2.8.7"        # ⭐ Day 11 新增
 fragmentKtx = "1.8.5"      # ⭐ Day 11 新增
 coil = "2.7.0"             # ⭐ Day 13 挑战 3 新增
+hilt = "2.52"              # ⭐ Day 14 新增
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -46,7 +47,12 @@ androidx-lifecycle-runtime-ktx   = { group = "androidx.lifecycle", name = "lifec
 androidx-fragment-ktx            = { group = "androidx.fragment",    name = "fragment-ktx",            version.ref = "fragmentKtx" }
 coil                             = { group = "io.coil-kt",           name = "coil",                    version.ref = "coil"      }
 
+# ⭐ Day 14 新增：Hilt 依赖注入
+hilt-android  = { group = "com.google.dagger", name = "hilt-android",           version.ref = "hilt" }
+hilt-compiler = { group = "com.google.dagger", name = "hilt-android-compiler",  version.ref = "hilt" }
+
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }    # ⭐ Day 14 新增
