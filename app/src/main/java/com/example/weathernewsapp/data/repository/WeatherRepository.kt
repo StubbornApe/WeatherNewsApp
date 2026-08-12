@@ -1,4 +1,4 @@
-﻿package com.example.weathernewsapp.data.repository
+package com.example.weathernewsapp.data.repository
 
 import android.util.Log
 import com.example.weathernewsapp.common.NetworkResult

@@ -15,11 +15,22 @@
     一个"逻辑分组",本身不占布局位置,只用来批量控制多个 View 的可见性。
     setVisibility(VISIBLE/GONE) 时,Group.referenceIds 里列出的所有 View
     同步变化。比手动一个个 setVisibility 简洁得多。
+
+  【⭐ Day 15 挑战 4 改造:整个 ConstraintLayout 包进 SwipeRefreshLayout】
+    与新闻页不同(新闻页只包 RecyclerView),天气页布局是单一 ConstraintLayout
+    承载所有元素,所以把整个 ConstraintLayout 包进 SwipeRefreshLayout(srlWeather)
+    即可让下拉手势覆盖整个内容区,UX 更自然。
 -->
-<androidx.constraintlayout.widget.ConstraintLayout
+<androidx.swiperefreshlayout.widget.SwipeRefreshLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/srlWeather"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/card_bg">
+
+<androidx.constraintlayout.widget.ConstraintLayout
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/card_bg"
@@ -164,3 +175,5 @@
         app:constraint_referenced_ids="tvError,btnRetry" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>
+
+</androidx.swiperefreshlayout.widget.SwipeRefreshLayout>

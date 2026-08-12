@@ -32,6 +32,7 @@ class NewsRepository @Inject constructor(
             }
 
             if (response.code != 200) {
+                // 业务错误(API 业务码非 200):返回 Error,UI 显示错误页
                 Log.w(TAG, "TianAPI business error: code=${response.code} msg=${response.msg}")
                 NetworkResult.Error(
                     ErrorType.Client(response.code),
@@ -44,21 +45,28 @@ class NewsRepository @Inject constructor(
                         compareByDescending<News> { it.isTop }
                             .thenByDescending { it.readCount }
                     )
-                    ?: emptyList()
+                    ?: listOf()
 
-                if (list.isEmpty()) {
-                    NetworkResult.Error(ErrorType.Parse, RuntimeException("新闻列表为空"))
-                } else {
-                    NetworkResult.Success(list)
-                }
+                // ⭐ Day 15 改造:服务器成功响应但列表为空,返回 Success(emptyList())
+                //   不要再用 Error(Parse) 把"业务空"当成"网络错"
+                //   ViewModel 看到 Success(emptyList) 会翻译成 NewsUiState.Empty
+                Log.d(TAG, "getNews: server returned ${list.size} items")
+                NetworkResult.Success(list)   // 可能是 emptyList()
             }
         } catch (e: Exception) {
+            // 真正的网络异常(IOException/HttpException/JsonSyntaxException 等)
+            //   ⭐ Day 15 改造:仿照 WeatherRepository.isFromCache 范式
+            //   fallback 到 fake data,但每条 News 用 copy(isFromFallback = true) 标记
+            //   这样 UI 知道当前数据是"假"的,可以显示 banner 提示用户
+            //   用户既能看内容(开发体验保留),又知道是缓存(知情权)
             Log.e(TAG, "getNews failed, fallback to fake data", e)
             NetworkResult.Success(
-                FakeNewsData.newsList.sortedWith(
-                    compareByDescending<News> { it.isTop }
-                        .thenByDescending { it.readCount }
-                )
+                FakeNewsData.newsList
+                    .map { it.copy(isFromFallback = true) }   // ⭐ 标记为 fallback 数据
+                    .sortedWith(
+                        compareByDescending<News> { it.isTop }
+                            .thenByDescending { it.readCount }
+                    )
             )
         }
     }

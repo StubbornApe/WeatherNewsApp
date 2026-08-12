@@ -37,5 +37,8 @@ data class News(
     val url: String? = null,
     val category: String = "综合",
     val isTop: Boolean = false,
-    val readCount: Int = 0
+    val readCount: Int = 0,
+    // ⭐ Day 15 新增:仿照 Weather.isFromCache 范式
+    //   默认 false,NewsRepository 在 catch 分支用 copy(isFromFallback = true) 标记
+    val isFromFallback: Boolean = false
 ): Parcelable

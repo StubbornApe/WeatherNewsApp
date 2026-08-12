@@ -97,4 +97,7 @@ dependencies {
     // ⭐ Day 14 新增：Hilt 依赖注入
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+
+    // ⭐ Day 15 挑战 4 新增:下拉刷新
+    implementation(libs.androidx.swiperefreshlayout)
 }

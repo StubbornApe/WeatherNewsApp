@@ -35,8 +35,17 @@ class WeatherViewModel @Inject constructor(
     private val _weatherState = MutableStateFlow<WeatherUiState>(WeatherUiState.Idle)
     val weatherState: StateFlow<WeatherUiState> = _weatherState.asStateFlow()
 
+    // ⭐ Day 15 挑战 4 新增:下拉刷新副状态(与 uiState 分离)
+    //   参见 NewsViewModel._isRefreshing 的注释,范式完全相同
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+
     // 重试/刷新触发器:值本身无意义,只要自增就会触发一次重新加载。
     private val reloadTrigger = MutableStateFlow(0)
+
+    // ⭐ Bug 修复:与 NewsViewModel 同款——区分下拉刷新与重试按钮
+    //   主线程串行读写,与 collectLatest 协作无 race condition
+    private var pendingIsPullRefresh: Boolean = false
 
     /**
      * 对 Fragment 暴露的最终 UI 状态。
@@ -80,49 +89,76 @@ class WeatherViewModel @Inject constructor(
                 reloadTrigger
             ) { city, _ -> city }
                 .collectLatest { city ->
-                    Log.d(TAG, "trigger load for city=$city")
-                    loadWeatherInternal(city)
+                    val isPullRefresh = pendingIsPullRefresh
+                    Log.d(TAG, "trigger load for city=$city, isPullRefresh=$isPullRefresh")
+                    loadWeatherInternal(city, isPullRefresh)
                 }
         }
     }
 
-    /** Fragment 点"重试"按钮时调用:自增触发器,由 collectLatest 响应。 */
+    /** Fragment 点"重试"按钮时调用:自增触发器,由 collectLatest 响应。
+     *  ⭐ Bug 修复:按钮触发的"整页重载",会进入 Loading 态 */
     fun retry() {
-        Log.d(TAG, "retry requested")
+        Log.d(TAG, "retry() called (from button)")
+        pendingIsPullRefresh = false
         reloadTrigger.update { it + 1 }
     }
 
-    private suspend fun loadWeatherInternal(city: String) {
-        _weatherState.value = WeatherUiState.Loading
+    /** ⭐ 挑战 4 修复:下拉刷新专入口。
+     *  下拉手势 → 保留当前天气数据(不进入 Loading 态),只显示顶部下拉圆圈。
+     *  详见 NewsViewModel.refresh() 注释,范式完全相同 */
+    fun refresh() {
+        Log.d(TAG, "refresh() called (from pull-to-refresh)")
+        pendingIsPullRefresh = true
+        reloadTrigger.update { it + 1 }
+    }
 
-        when (val result = repository.getDefaultWeather()) {
-            is NetworkResult.Success -> {
-                val weather = result.data
-                val current = _weatherState.value
+    private suspend fun loadWeatherInternal(city: String, isPullRefresh: Boolean) {
+        // ⭐ Bug 修复:下拉圆圈**只**在 isPullRefresh=true 时显示
+        //   · 冷启动 / retry() 按钮 → isPullRefresh=false → 不显示下拉圆圈(走 Loading 态)
+        //   · 下拉手势 → isPullRefresh=true → 只显示下拉圆圈(保留当前天气数据)
+        // 之前无条件 _isRefreshing=true 会导致冷启动时 progressBar + 下拉圆圈同时出现
+        if (isPullRefresh) {
+            _isRefreshing.value = true
+        }
+        try {
+            // ⭐ Bug 修复:下拉刷新时**不**改 _weatherState
+            if (!isPullRefresh) {
+                _weatherState.value = WeatherUiState.Loading
+            }
 
-                // 缓存保护:已显示同城市新鲜数据时,忽略晚到的旧缓存(Day 11 逻辑保留)。
-                val shouldIgnore = weather.isFromCache &&
-                        current is WeatherUiState.Success &&
-                        current.weather.cityName == weather.cityName &&
-                        !current.weather.isFromCache
-
-                if (shouldIgnore) {
-                    Log.d(TAG, "已显示同城市新鲜数据,忽略缓存的旧数据(city=${weather.cityName})")
-                } else {
-                    Log.d(TAG, "loadWeather: -> Success(city=${weather.cityName})")
+            when (val result = repository.getDefaultWeather()) {
+                is NetworkResult.Success -> {
+                    val weather = result.data
+                    // ⭐ Bug 修复:移除 Day 11 的"缓存保护"逻辑
+                    //   旧逻辑意图:避免"晚到的旧缓存覆盖新数据"
+                    //   实际问题:在"网络异常 → 走 Room 缓存"场景下,旧逻辑反而不更新 UI
+                    //            导致用户看到的是"上次的真实数据",没看到离线标签
+                    //   修复:让所有 Success 都更新 _weatherState(包括 isFromCache=true 的)
+                    //        isFromCache 标志由 UI 层(WeatherFragment.render)决定是否显示离线标签
+                    //   设计理由:collectLatest 已经处理了"取消上一次未完成的请求",
+                    //            "晚到的旧缓存覆盖新数据"的场景在 collectLatest 范式下不存在
+                    Log.d(TAG, "loadWeather: -> Success(city=${weather.cityName}, isFromCache=${weather.isFromCache})")
                     _weatherState.value = WeatherUiState.Success(weather)
                     if (weather.isFromCache) {
                         eventChannel.send(WeatherEvent.ShowToast("网络不给力,已显示缓存数据"))
                     }
                 }
+                is NetworkResult.Error -> {
+                    Log.d(TAG, "loadWeather: -> Error(${result.type.userMessage})")
+                    _weatherState.value = WeatherUiState.Error(result.type)
+                    eventChannel.send(WeatherEvent.ShowToast(result.type.userMessage))
+                }
+                NetworkResult.Loading -> {
+                    if (!isPullRefresh) {
+                        _weatherState.value = WeatherUiState.Loading
+                    }
+                }
             }
-            is NetworkResult.Error -> {
-                Log.d(TAG, "loadWeather: -> Error(${result.type.userMessage})")
-                _weatherState.value = WeatherUiState.Error(result.type)
-                eventChannel.send(WeatherEvent.ShowToast(result.type.userMessage))
-            }
-            NetworkResult.Loading -> {
-                _weatherState.value = WeatherUiState.Loading
+        } finally {
+            // ⭐ Bug 修复:同样只在下拉时关闭
+            if (isPullRefresh) {
+                _isRefreshing.value = false
             }
         }
     }
