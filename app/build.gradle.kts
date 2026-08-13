@@ -59,6 +59,11 @@ android {
     kotlinOptions {
         jvmTarget = "11"
     }
+
+    // ⭐ Day 16 新增:JVM 单测里未 mock 的 Android stub 方法(如 Log.d)返回默认值而非抛异常
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 dependencies {
@@ -100,4 +105,8 @@ dependencies {
 
     // ⭐ Day 15 挑战 4 新增:下拉刷新
     implementation(libs.androidx.swiperefreshlayout)
+
+    // ⭐ Day 16 新增:单测框架
+    testImplementation(libs.mockk)
+    testImplementation(libs.kotlinx.coroutines.test)
 }

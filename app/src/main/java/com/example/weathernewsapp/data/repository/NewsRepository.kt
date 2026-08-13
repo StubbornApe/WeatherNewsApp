@@ -45,7 +45,7 @@ class NewsRepository @Inject constructor(
                         compareByDescending<News> { it.isTop }
                             .thenByDescending { it.readCount }
                     )
-                    ?: listOf()
+                    ?: emptyList()
 
                 // ⭐ Day 15 改造:服务器成功响应但列表为空,返回 Success(emptyList())
                 //   不要再用 Error(Parse) 把"业务空"当成"网络错"
