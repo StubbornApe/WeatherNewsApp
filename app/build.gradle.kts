@@ -43,7 +43,18 @@ android {
         viewBinding = true       // 顺便把 Day05 用过的也保留(如果已有)
     }
 
+    // ⭐ Day 17 新增:JaCoCo 覆盖率配置
+    //   AGP 8.0+ 已内置 JaCoCo 集成,只需指定版本即可
+    //   跑 ./gradlew.bat :app:createDebugUnitTestCoverageReport 生成 HTML 报告
+    testCoverage {
+        jacocoVersion = libs.versions.jacoco.get()
+    }
+
     buildTypes {
+        debug {
+            // ⭐ Day 17 修复:真正让 debug 变体单元测试开启代码覆盖率(仅 testCoverage{ jacocoVersion } 不会生成覆盖率任务)
+            enableUnitTestCoverage = true
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(

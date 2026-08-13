@@ -21,6 +21,7 @@ coil = "2.7.0"             # ⭐ Day 13 挑战 3 新增
 hilt = "2.52"              # ⭐ Day 14 新增
 swiperefreshlayout = "1.1.0"   # ⭐ Day 15 挑战 4 新增:下拉刷新
 mockk = "1.13.13"             # ⭐ Day 16 新增:MockK 单元测试框架
+jacoco = "0.8.12"             # ⭐ Day 17 新增:JaCoCo 覆盖率统计
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -59,6 +60,7 @@ androidx-swiperefreshlayout = { group = "androidx.swiperefreshlayout", name = "s
 # ⭐ Day 16 新增:单测框架
 mockk                      = { group = "io.mockk", name = "mockk",                          version.ref = "mockk" }
 kotlinx-coroutines-test    = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version = "1.9.0" }
+
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
