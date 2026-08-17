@@ -86,6 +86,15 @@ dependencies {
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
+
+    // ⭐ Day 18 新增:UI 测试(Espresso + Hilt 假数据注入)
+    //   espresso-core 已在 Day 01 引入,这里补 contrib(RecyclerViewActions)
+    androidTestImplementation(libs.androidx.espresso.contrib)
+    androidTestImplementation(libs.androidx.test.core)      // ActivityScenario
+    androidTestImplementation(libs.androidx.test.runner)    // 测试运行器
+    androidTestImplementation(libs.androidx.test.rules)     // 测试规则
+    androidTestImplementation(libs.hilt.android.testing)   // @HiltAndroidTest / HiltAndroidRule
+    kspAndroidTest(libs.hilt.compiler)                      // Hilt 测试注解处理(必须)
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     implementation(libs.androidx.navigation.fragment.ktx)
     implementation(libs.androidx.navigation.ui.ktx)

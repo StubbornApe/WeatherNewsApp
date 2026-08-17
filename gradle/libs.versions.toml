@@ -22,6 +22,11 @@ hilt = "2.52"              # ⭐ Day 14 新增
 swiperefreshlayout = "1.1.0"   # ⭐ Day 15 挑战 4 新增:下拉刷新
 mockk = "1.13.13"             # ⭐ Day 16 新增:MockK 单元测试框架
 jacoco = "0.8.12"             # ⭐ Day 17 新增:JaCoCo 覆盖率统计
+# ⭐ Day 18 新增:UI 测试(Espresso + Hilt 测试)
+espressoContrib = "3.6.1"
+runner = "1.6.2"
+rules = "1.6.1"
+core = "1.6.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -60,6 +65,13 @@ androidx-swiperefreshlayout = { group = "androidx.swiperefreshlayout", name = "s
 # ⭐ Day 16 新增:单测框架
 mockk                      = { group = "io.mockk", name = "mockk",                          version.ref = "mockk" }
 kotlinx-coroutines-test    = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version = "1.9.0" }
+
+# ⭐ Day 18 新增:UI 测试依赖
+androidx-espresso-contrib = { group = "androidx.test.espresso", name = "espresso-contrib", version.ref = "espressoContrib" }
+androidx-test-core = { group = "androidx.test", name = "core", version.ref = "core" }
+androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "runner" }
+androidx-test-rules = { group = "androidx.test", name = "rules", version.ref = "rules" }
+hilt-android-testing = { group = "com.google.dagger", name = "hilt-android-testing", version.ref = "hilt" }
 
 
 [plugins]
